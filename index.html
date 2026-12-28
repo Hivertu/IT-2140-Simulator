@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT2140 Breadboard Lab Simulator — Giả lập Mạch Số & Tương Tự</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Toolbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <h1>IT2140 Breadboard Lab</h1>
+          <span class="brand-sub">Giả lập bo mạch cắm — ĐT cho CNTT (Labs 9–15)</span>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="btn-mode-select" class="tool-btn active" title="Chọn & Thao tác (V) — Kéo vùng trống để di chuyển bo mạch">
+          <span>🖱️</span> Chọn / Bấm
+        </button>
+        <button id="btn-mode-move" class="tool-btn" title="Di chuyển linh kiện & đầu chân dây nối (M)">
+          <span>✥</span> Di chuyển
+        </button>
+        <button id="btn-mode-pan" class="tool-btn" title="Kéo di chuyển bo mạch (H hoặc giữ Space / Chuột phải)">
+          <span>🖐️</span> Kéo
+        </button>
+        <button id="btn-mode-wire" class="tool-btn" title="Đi dây nối (W)">
+          <span>〰️</span> Đi dây
+        </button>
+        <div class="wire-colors" id="wire-color-picker" title="Màu dây nối">
+          <button class="color-dot active" data-color="#ef4444" style="background:#ef4444" title="Đỏ (+5V)"></button>
+          <button class="color-dot" data-color="#1e293b" style="background:#1e293b" title="Đen (GND)"></button>
+          <button class="color-dot" data-color="#eab308" style="background:#eab308" title="Vàng"></button>
+          <button class="color-dot" data-color="#22c55e" style="background:#22c55e" title="Xanh lá"></button>
+          <button class="color-dot" data-color="#3b82f6" style="background:#3b82f6" title="Xanh dương"></button>
+          <button class="color-dot" data-color="#f97316" style="background:#f97316" title="Cam"></button>
+          <button class="color-dot" data-color="#a855f7" style="background:#a855f7" title="Tím"></button>
+          <button class="color-dot" data-color="#f8fafc" style="background:#f8fafc" title="Trắng"></button>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <label class="preset-label" for="preset-select">Mạch mẫu:</label>
+        <select id="preset-select" class="preset-select">
+          <option value="blank">— Bo mạch trống —</option>
+          <option value="lab9_1">Lab 9.1: DAC 3-bit trọng số nhị phân (LM741)</option>
+          <option value="lab9_2">Lab 9.2: DAC 4-bit mạng R-2R (LM741)</option>
+          <option value="lab10_1">Lab 10.1: Cổng XOR (74LS04 + 08 + 32)</option>
+          <option value="lab10_2">Lab 10.2: Bộ cộng đầy đủ 1-bit (Full Adder)</option>
+          <option value="lab11_1">Lab 11.1: Bộ chọn kênh MUX 2-1</option>
+          <option value="lab11_2">Lab 11.2: Bộ chọn kênh MUX 4-1 (74LS04 + 08 + 32)</option>
+          <option value="lab12">Lab 12: Bộ cộng-trừ 4-bit + LED 7-thanh</option>
+          <option value="lab13_1">Lab 13.1: Flip-Flop D (74LS00 + 74LS04)</option>
+          <option value="lab13_2">Lab 13.2: Flip-Flop J-K (74LS08 + 74LS00)</option>
+          <option value="lab14_1">Lab 14.1: Bộ đếm không đồng bộ 4-bit (74LS74)</option>
+          <option value="lab14_2">Lab 14.2: Bộ đếm chẵn/lẻ 0-8 / 1-9 (74LS76)</option>
+          <option value="lab15_1">Lab 15.1: Thanh ghi dịch 4-bit SISO (74LS74)</option>
+          <option value="lab15_2">Lab 15.2: Thanh ghi dịch 4-bit PISO (74LS157 + 74LS74)</option>
+          <option value="ck_cau_a">Đề mẫu Câu A: Bãi gửi xe thông minh (0–6 xe)</option>
+        </select>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="btn-undo" class="tool-btn icon-only" title="Hoàn tác (Ctrl+Z)">↩️</button>
+        <button id="btn-redo" class="tool-btn icon-only" title="Làm lại (Ctrl+Y)">↪️</button>
+        <button id="btn-clear" class="tool-btn danger" title="Xóa toàn bộ bo mạch">🗑️ Xóa</button>
+        <button id="btn-save" class="tool-btn" title="Lưu mạch ra file JSON">💾 Lưu</button>
+        <button id="btn-load" class="tool-btn" title="Mở mạch từ file JSON">📂 Mở</button>
+        <input type="file" id="file-load-input" accept=".json" style="display:none" />
+      </div>
+    </header>
+
+    <!-- Main Workbench -->
+    <div class="workbench">
+      <!-- Left Sidebar: Component Library -->
+      <aside class="sidebar-left">
+        <div class="sidebar-header">
+          <h2>Thư viện linh kiện</h2>
+          <input type="text" id="comp-search" placeholder="Tìm IC, LED, điện trở..." />
+        </div>
+        <div class="comp-library" id="comp-library">
+          <!-- Populated dynamically by app.js from CATALOG -->
+        </div>
+        <div class="shortcut-hint">
+          <div><kbd>R</kbd> Xoay &nbsp; <kbd>W</kbd> Đi dây &nbsp; <kbd>M</kbd> Di chuyển &nbsp; <kbd>Del</kbd> Xóa</div>
+          <div><kbd>Chuột phải + kéo</kbd> Kéo bo &nbsp; <kbd>Cuộn chuột</kbd> Zoom</div>
+        </div>
+      </aside>
+
+      <!-- Center: Breadboard Canvas + Instruments Dock -->
+      <main class="canvas-area">
+        <!-- Quick status bar -->
+        <div class="canvas-statusbar">
+          <div id="status-mode" class="status-pill">Chế độ: Chọn / Thao tác</div>
+          <div id="status-hover" class="status-info">Di chuột vào lỗ cắm để xem điện áp & chân IC</div>
+          <div class="zoom-controls">
+            <button id="btn-board-remove" class="mini-btn" title="Bớt 1 bo mạch">− Bo</button>
+            <span id="board-count-label" style="font-size:11.5px;color:#7dd3fc;font-weight:700;min-width:34px;text-align:center">1 Bo</span>
+            <button id="btn-board-add" class="mini-btn accent" title="Thêm 1 bo mạch cắm bên dưới (tối đa 3)">+ Bo</button>
+            <label id="link-rails-wrap" style="display:none;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;margin-left:4px;cursor:pointer" title="Tự động nối chung thanh +5V và GND giữa tất cả các bo mạch (không cần câu dây nguồn)">
+              <input type="checkbox" id="chk-link-rails" checked style="accent-color:#22c55e;cursor:pointer" />
+              <span>Nối chung 5V/GND</span>
+            </label>
+            <span style="color:#334155;margin:0 2px">|</span>
+            <button id="btn-zoom-out" class="mini-btn" title="Thu nhỏ">−</button>
+            <span id="zoom-label">100%</span>
+            <button id="btn-zoom-in" class="mini-btn" title="Phóng to">+</button>
+            <button id="btn-zoom-reset" class="mini-btn" title="Vừa màn hình">⟳</button>
+          </div>
+        </div>
+
+        <!-- SVG Breadboard Viewport -->
+        <div class="board-viewport" id="board-viewport">
+          <svg id="breadboard-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div id="pin-tooltip" class="pin-tooltip hidden"></div>
+        </div>
+
+        <!-- Bottom Instruments Dock -->
+        <section class="instruments-dock">
+          <!-- 1. DC Power Supply (Aditeg) -->
+          <div class="instrument-card" id="inst-power">
+            <div class="inst-header">
+              <span class="inst-title">🔋 Nguồn DC (Aditeg)</span>
+              <button id="btn-power-toggle" class="power-switch on">BẬT</button>
+            </div>
+            <div class="inst-body power-body">
+              <div class="rail-mode-row">
+                <label>Thanh nguồn dưới:</label>
+                <select id="bottom-rail-mode">
+                  <option value="digital">Số (+5V / GND)</option>
+                  <option value="opamp">Op-Amp (+15V / −15V)</option>
+                </select>
+              </div>
+              <div class="power-readouts">
+                <div class="readout-chip red">Trên +: <b>+5.0V</b></div>
+                <div class="readout-chip dark">Trên −: <b>0.0V</b></div>
+                <div class="readout-chip amber" id="readout-bp">Dưới +: <b>+5.0V</b></div>
+                <div class="readout-chip blue" id="readout-bn">Dưới −: <b>0.0V</b></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Clock / Square Wave Generator -->
+          <div class="instrument-card" id="inst-clock">
+            <div class="inst-header">
+              <span class="inst-title">⏱️ Máy phát xung (CLK)</span>
+              <button id="btn-clk-toggle" class="mini-toggle">CHẠY</button>
+            </div>
+            <div class="inst-body clock-body">
+              <div class="clk-row">
+                <div class="clk-led" id="clk-led"></div>
+                <select id="clk-freq">
+                  <option value="0.5">0.5 Hz</option>
+                  <option value="1" selected>1 Hz</option>
+                  <option value="2">2 Hz</option>
+                  <option value="5">5 Hz</option>
+                  <option value="10">10 Hz</option>
+                </select>
+                <button id="btn-clk-step" class="mini-btn accent" title="Tạo 1 xung lên-xuống thủ công">⚡ 1 Xung</button>
+              </div>
+              <div class="clk-row">
+                <button id="btn-clk-attach" class="probe-btn" data-probe="clk">
+                  📍 Gắn đầu ra CLK: <span id="clk-target-label">Chưa gắn</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Digital Multimeter (DMM) -->
+          <div class="instrument-card" id="inst-dmm">
+            <div class="inst-header">
+              <span class="inst-title">📟 DMM</span>
+              <span id="dmm-logic-badge" class="logic-badge float">FLOAT</span>
+            </div>
+            <div class="inst-body dmm-body">
+              <div class="dmm-lcd" id="dmm-lcd">---.-- V</div>
+              <div class="dmm-probes">
+                <button id="btn-dmm-pos" class="probe-btn red" data-probe="dmm_pos">
+                  🔴 (+): <span id="dmm-pos-label">—</span>
+                </button>
+                <button id="btn-dmm-neg" class="probe-btn dark" data-probe="dmm_neg">
+                  ⚫ (−): <span id="dmm-neg-label">GND</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. 5-Channel Oscilloscope -->
+          <div class="instrument-card scope-card" id="inst-scope">
+            <div class="inst-header">
+              <span class="inst-title">📈 Hiện sóng</span>
+              <div class="scope-btns">
+                <button class="probe-btn ch1" data-probe="ch1">C1 <span id="ch1-lbl">—</span></button>
+                <button class="probe-btn ch2" data-probe="ch2">C2 <span id="ch2-lbl">—</span></button>
+                <button class="probe-btn ch3" data-probe="ch3">C3 <span id="ch3-lbl">—</span></button>
+                <button class="probe-btn ch4" data-probe="ch4">C4 <span id="ch4-lbl">—</span></button>
+                <button class="probe-btn ch5" data-probe="ch5">C5 <span id="ch5-lbl">—</span></button>
+                <button id="btn-scope-pause" class="mini-btn" title="Tạm dừng sóng">⏸</button>
+              </div>
+            </div>
+            <div class="inst-body scope-body">
+              <canvas id="scope-canvas" width="380" height="86"></canvas>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right Sidebar: Inspector & Wiring Guide -->
+      <aside class="sidebar-right">
+        <div class="sidebar-header right-tabs-header">
+          <button id="tab-inspector" class="right-tab active">🔍 Chi tiết</button>
+          <button id="tab-wiring" class="right-tab">🔌 Bảng đấu nối</button>
+        </div>
+        <div id="inspector-content" class="inspector-content">
+          <div class="empty-inspector">
+            <p>💡 <b>Hướng dẫn nhanh:</b></p>
+            <ul>
+              <li>Mở tab <b>🔌 Bảng đấu nối</b> để xem danh sách chân IC nối với nhau khi lắp mạch thật!</li>
+              <li><b>Giữ chuột phải rồi kéo</b> để di chuyển bo mạch (cuộn chuột để phóng to/thu nhỏ).</li>
+              <li>Chọn linh kiện bên trái rồi click lên bo mạch để cắm; nhấn <kbd>R</kbd> để xoay.</li>
+              <li>Chọn <b>Đi dây (W)</b>, click 2 lỗ cắm để nối dây; chọn <b>Di chuyển (M)</b> để kéo linh kiện & đầu dây.</li>
+              <li>Chọn <b>Chọn / Bấm (V)</b> để gạt công tắc, bấm nút, hoặc xem sơ đồ chân IC.</li>
+            </ul>
+          </div>
+        </div>
+        <div id="wiring-content" class="inspector-content hidden"></div>
+        <div id="warnings-box" class="warnings-box hidden"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Scripts (no ES module CORS issues when opened directly via file://) -->
+  <script src="js/catalog.js"></script>
+  <script src="js/solver.js"></script>
+  <script src="js/presets.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

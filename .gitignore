@@ -1,0 +1,40 @@
+# Secrets & local config
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.secret
+secrets/
+credentials.json
+
+# Dependencies, builds & caches
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+dist/
+build/
+.cache/
+*.log
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Agent / temporary / reference & raw assets (not needed to run app)
+.agent/
+.gemini/
+scratch/
+Save/
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.xlsx

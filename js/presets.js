@@ -1,0 +1,1080 @@
+/* ============================================================================
+ * IT2140 Breadboard Simulator — Pre-wired Lab 9–15 Circuit Presets
+ * ============================================================================ */
+
+function _w(r1, c1, r2, c2, color = '#eab308') {
+  return { id: uid('w'), from: { row: r1, col: c1 }, to: { row: r2, col: c2 }, color };
+}
+
+function _c(type, props = {}) {
+  return Object.assign({ id: uid('c'), type, rotation: 0 }, props);
+}
+
+// Helper to get column of a DIP pin (for wiring into strips a-d or g-j)
+function dipStrip(icCol, pinCount, pinNum) {
+  const half = pinCount / 2;
+  if (pinNum <= half) {
+    return { row: 'g', col: icCol + pinNum - 1 };
+  }
+  return { row: 'd', col: icCol + (pinCount - pinNum) };
+}
+
+const PRESETS = {
+  blank: {
+    title: 'Bo mạch trống',
+    note: 'Bo mạch trống sẵn sàng để bạn tự lắp mạch từ thư viện linh kiện bên trái.',
+    build: () => ({ components: [], wires: [], bottomRailMode: 'digital' })
+  },
+
+  // ==================== LAB 9.1: DAC 3-BIT WEIGHTED ====================
+  lab9_1: {
+    title: 'Lab 9.1: DAC 3-bit trọng số nhị phân',
+    note: 'Gạt các công tắc <b>S1, S2, S3</b> (0 ↔ 1) và xem điện áp ra <b>Vo</b> trên Đồng hồ đa năng (DMM). Công thức: <i>Vo = −(5·S1 + 2.5·S2 + 1.25·S3) V</i>.',
+    build: () => {
+      const components = [
+        // 3 Logic inputs S1 (MSB 10k), S2 (20k), S3 (LSB 40k)
+        _c('LOGIC_IN', { row: 'j', col: 8, state: 1, label: 'S1' }),
+        _c('LOGIC_IN', { row: 'j', col: 15, state: 0, label: 'S2' }),
+        _c('LOGIC_IN', { row: 'j', col: 22, state: 1, label: 'S3' }),
+        // R1=10k, R2=20k, R3=40k
+        _c('RESISTOR', { row: 'h', col: 8, span: 4, resistance: 10000 }),
+        _c('RESISTOR', { row: 'h', col: 15, span: 4, resistance: 20000 }),
+        _c('RESISTOR', { row: 'h', col: 22, span: 4, resistance: 40000 }),
+        // LM741 at col 34 (1=f34, 2=IN-=f35, 3=IN+=f36, 4=V-=f37 | 8=e34, 7=V+=e35, 6=OUT=e36, 5=e37)
+        _c('LM741', { row: 'e', col: 34, label: 'LM741' }),
+        // RF = 10k from OUT (U_36) to U_41, then wired to IN- (L_35)
+        _c('RESISTOR', { row: 'c', col: 36, span: 4, resistance: 10000 })
+      ];
+      const wires = [
+        // Op-amp power (+15V on BP, -15V on BN) and IN+ to GND (TN)
+        _w('a', 35, 'BP', 35, '#ef4444'), // Pin 7 V+ -> +15V
+        _w('j', 37, 'BN', 37, '#3b82f6'), // Pin 4 V- -> -15V
+        _w('j', 36, 'TN', 36, '#1e293b'), // Pin 3 IN+ -> GND
+        // Summing node -> Pin 2 (IN- = L_35)
+        _w('g', 12, 'g', 35, '#eab308'),
+        _w('g', 19, 'g', 35, '#f97316'),
+        _w('g', 26, 'g', 35, '#a855f7'),
+        // Feedback RF end (U_40) -> IN- (L_35)
+        _w('d', 40, 'g', 35, '#22c55e')
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'opamp',
+        probes: { dmm_pos: { row: 'a', col: 36 }, dmm_neg: null }
+      };
+    }
+  },
+
+  // ==================== LAB 9.2: DAC 4-BIT R-2R ====================
+  lab9_2: {
+    title: 'Lab 9.2: DAC 4-bit mạng R-2R',
+    note: 'Gạt <b>S1..S4</b> (S4 là MSB) và đọc <b>Vo</b> trên DMM. Công thức: <i>Vo = −5·(S1 + 2S2 + 4S3 + 8S4)/16 V</i> (VD: 1111 → −4.688V).',
+    build: () => {
+      const components = [
+        // 4 bit inputs S1..S4 on lower strip
+        _c('LOGIC_IN', { row: 'j', col: 14, state: 1, label: 'S1' }),
+        _c('LOGIC_IN', { row: 'j', col: 19, state: 0, label: 'S2' }),
+        _c('LOGIC_IN', { row: 'j', col: 24, state: 1, label: 'S3' }),
+        _c('LOGIC_IN', { row: 'j', col: 29, state: 1, label: 'S4' }),
+        // Vertical 2R (20k) from lower strip (g) to upper strip (d)
+        _c('RESISTOR', { row: 'd', col: 14, rotation: 90, span: 3, resistance: 20000 }),
+        _c('RESISTOR', { row: 'd', col: 19, rotation: 90, span: 3, resistance: 20000 }),
+        _c('RESISTOR', { row: 'd', col: 24, rotation: 90, span: 3, resistance: 20000 }),
+        _c('RESISTOR', { row: 'd', col: 29, rotation: 90, span: 3, resistance: 20000 }),
+        // Horizontal ladder on upper strip: 2R to GND, then R, R, R
+        _c('RESISTOR', { row: 'b', col: 10, span: 4, resistance: 20000 }),
+        _c('RESISTOR', { row: 'b', col: 14, span: 5, resistance: 10000 }),
+        _c('RESISTOR', { row: 'b', col: 19, span: 5, resistance: 10000 }),
+        _c('RESISTOR', { row: 'b', col: 24, span: 5, resistance: 10000 }),
+        // LM741 at col 40
+        _c('LM741', { row: 'e', col: 40, label: 'LM741' }),
+        // RF = 10k from OUT (U_42) to U_46
+        _c('RESISTOR', { row: 'b', col: 42, span: 4, resistance: 10000 })
+      ];
+      const wires = [
+        _w('a', 10, 'TN', 10, '#1e293b'), // Leftmost 2R to GND
+        _w('c', 29, 'g', 41, '#eab308'),  // Ladder output N4 -> IN- (f41)
+        _w('c', 46, 'g', 41, '#22c55e'),  // RF -> IN- (f41)
+        _w('a', 41, 'BP', 41, '#ef4444'), // V+ -> +15V
+        _w('j', 43, 'BN', 43, '#3b82f6'), // V- -> -15V
+        _w('j', 42, 'TN', 42, '#1e293b')  // IN+ -> GND
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'opamp',
+        probes: { dmm_pos: { row: 'a', col: 42 }, dmm_neg: null }
+      };
+    }
+  },
+
+  // ==================== LAB 10.1: XOR FROM BASIC GATES ====================
+  lab10_1: {
+    title: 'Lab 10.1: Cổng XOR từ 74LS04 + 74LS08 + 74LS32',
+    note: 'Mạch <i>Y = A̅·B + A·B̅</i>. Click vào <b>A</b>, <b>B</b> để kiểm tra bảng thật cổng XOR (LED Y sáng khi A ≠ B).',
+    build: () => {
+      const components = [
+        _c('LOGIC_IN', { row: 'j', col: 6, state: 1, label: 'A' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 0, label: 'B' }),
+        _c('74LS04', { row: 'e', col: 15 }), // VCC=e15, GND=f21
+        _c('74LS08', { row: 'e', col: 27 }), // VCC=e27, GND=f33
+        _c('74LS32', { row: 'e', col: 39 }), // VCC=e39, GND=f45
+        _c('RESISTOR', { row: 'h', col: 48, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: 'h', col: 51, label: 'Y' })
+      ];
+      const wires = [
+        // IC Power
+        _w('a', 15, 'TP', 15, '#ef4444'), _w('j', 21, 'TN', 21, '#1e293b'),
+        _w('a', 27, 'TP', 27, '#ef4444'), _w('j', 33, 'TN', 33, '#1e293b'),
+        _w('a', 39, 'TP', 39, '#ef4444'), _w('j', 45, 'TN', 45, '#1e293b'),
+        // A -> NOT1 (15) & AND2.2A (30)
+        _w('i', 6, 'i', 15, '#eab308'),
+        _w('h', 6, 'h', 30, '#eab308'),
+        // B -> NOT2 (17) & AND1.1B (28)
+        _w('i', 9, 'i', 17, '#3b82f6'),
+        _w('g', 9, 'g', 28, '#3b82f6'),
+        // NOT1 out (16 = Abar) -> AND1.1A (27)
+        _w('g', 16, 'g', 27, '#f97316'),
+        // NOT2 out (18 = Bbar) -> AND2.2B (31)
+        _w('i', 18, 'i', 31, '#a855f7'),
+        // AND1 out (29) -> OR1.1A (39); AND2 out (32) -> OR1.1B (40)
+        _w('g', 29, 'g', 39, '#22c55e'),
+        _w('h', 32, 'h', 40, '#22c55e'),
+        // OR1 out (41) -> Resistor (48) -> LED Y (51,52) -> GND
+        _w('g', 41, 'g', 48, '#22c55e'),
+        _w('j', 52, 'BN', 52, '#1e293b')
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        probes: { ch1: { row: 'g', col: 6 }, ch2: { row: 'g', col: 9 }, ch3: { row: 'g', col: 41 } }
+      };
+    }
+  },
+
+  // ==================== LAB 10.2: 1-BIT FULL ADDER ====================
+  lab10_2: {
+    title: 'Lab 10.2: Bộ cộng đầy đủ 1-bit (Full Adder)',
+    note: 'Click <b>A, B, Cin</b> để thử 8 tổ hợp bảng thật. <b>S</b> (Xanh) = A⊕B⊕Cin, <b>Cout</b> (Đỏ) = A·B + Cin·(A⊕B).',
+    build: () => {
+      const components = [
+        _c('LOGIC_IN', { row: 'j', col: 5, state: 1, label: 'A' }),
+        _c('LOGIC_IN', { row: 'j', col: 8, state: 1, label: 'B' }),
+        _c('LOGIC_IN', { row: 'j', col: 11, state: 0, label: 'Cin' }),
+        _c('74LS86', { row: 'e', col: 16 }), // XOR: 1A=16,1B=17->1Y=18; 2A=19,2B=20->2Y=21; GND=22
+        _c('74LS08', { row: 'e', col: 28 }), // AND: 1A=28,1B=29->1Y=30; 2A=31,2B=32->2Y=33; GND=34
+        _c('74LS32', { row: 'e', col: 40 }), // OR:  1A=40,1B=41->1Y=42; GND=46
+        // Output S (Green LED)
+        _c('RESISTOR', { row: 'c', col: 49, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: 'c', col: 52, label: 'S' }),
+        // Output Cout (Red LED)
+        _c('RESISTOR', { row: 'h', col: 49, span: 3, resistance: 330 }),
+        _c('LED_RED', { row: 'h', col: 52, label: 'Cout' })
+      ];
+      const wires = [
+        // Power
+        _w('a', 16, 'TP', 16, '#ef4444'), _w('j', 22, 'BN', 22, '#1e293b'),
+        _w('a', 28, 'TP', 28, '#ef4444'), _w('j', 34, 'BN', 34, '#1e293b'),
+        _w('a', 40, 'TP', 40, '#ef4444'), _w('j', 46, 'BN', 46, '#1e293b'),
+        // A -> XOR1.1A (16) & AND1.1A (28)
+        _w('i', 5, 'i', 16, '#eab308'),
+        _w('h', 5, 'h', 28, '#eab308'),
+        // B -> XOR1.1B (17) & AND1.1B (29)
+        _w('i', 8, 'i', 17, '#3b82f6'),
+        _w('g', 8, 'g', 29, '#3b82f6'),
+        // XOR1 out (18 = A^B) -> XOR2.2A (19) & AND2.2A (31)
+        _w('g', 18, 'g', 19, '#f97316'),
+        _w('h', 18, 'h', 31, '#f97316'),
+        // Cin (11) -> XOR2.2B (20) & AND2.2B (32)
+        _w('i', 11, 'i', 20, '#a855f7'),
+        _w('j', 11, 'j', 32, '#a855f7'),
+        // XOR2 out (21 = S) -> S LED resistor (U_49)
+        _w('g', 21, 'd', 49, '#22c55e'),
+        _w('a', 53, 'TN', 53, '#1e293b'), // LED S cathode -> GND
+        // AND1 out (30) -> OR1.1A (40); AND2 out (33) -> OR1.1B (41)
+        _w('g', 30, 'g', 40, '#f97316'),
+        _w('h', 33, 'h', 41, '#a855f7'),
+        // OR1 out (42 = Cout) -> Cout LED resistor (L_49)
+        _w('g', 42, 'g', 49, '#ef4444'),
+        _w('j', 53, 'BN', 53, '#1e293b')  // LED Cout cathode -> GND
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        probes: {
+          dmm_pos: { row: 'g', col: 21 },
+          ch1: { row: 'g', col: 5 },
+          ch2: { row: 'g', col: 8 },
+          ch3: { row: 'g', col: 21 },
+          ch4: { row: 'g', col: 42 }
+        }
+      };
+    }
+  },
+
+  // ==================== LAB 11.1: MUX 2-1 ====================
+  lab11_1: {
+    title: 'Lab 11.1: Bộ chọn kênh MUX 2-1',
+    note: 'Khi <b>S = 0</b> thì <b>Y = I0</b>; khi <b>S = 1</b> thì <b>Y = I1</b>. Click S, I0, I1 để kiểm tra.',
+    build: () => {
+      const components = [
+        _c('LOGIC_IN', { row: 'j', col: 5, state: 0, label: 'S' }),
+        _c('LOGIC_IN', { row: 'j', col: 8, state: 1, label: 'I0' }),
+        _c('LOGIC_IN', { row: 'j', col: 11, state: 0, label: 'I1' }),
+        _c('74LS04', { row: 'e', col: 16 }), // 1A=16 -> 1Y=17
+        _c('74LS08', { row: 'e', col: 28 }), // 1A=28,1B=29->30; 2A=31,2B=32->33
+        _c('74LS32', { row: 'e', col: 40 }), // 1A=40,1B=41->42
+        _c('RESISTOR', { row: 'h', col: 48, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: 'h', col: 51, label: 'Y' })
+      ];
+      const wires = [
+        _w('a', 16, 'TP', 16, '#ef4444'), _w('j', 22, 'BN', 22, '#1e293b'),
+        _w('a', 28, 'TP', 28, '#ef4444'), _w('j', 34, 'BN', 34, '#1e293b'),
+        _w('a', 40, 'TP', 40, '#ef4444'), _w('j', 46, 'BN', 46, '#1e293b'),
+        // S -> NOT(16) and AND2.2A(31)
+        _w('i', 5, 'i', 16, '#eab308'),
+        _w('h', 5, 'h', 31, '#eab308'),
+        // Sbar(17) -> AND1.1A(28)
+        _w('g', 17, 'g', 28, '#f97316'),
+        // I0(8) -> AND1.1B(29)
+        _w('g', 8, 'g', 29, '#3b82f6'),
+        // I1(11) -> AND2.2B(32)
+        _w('i', 11, 'i', 32, '#a855f7'),
+        // AND1(30) & AND2(33) -> OR(40,41)
+        _w('g', 30, 'g', 40, '#22c55e'),
+        _w('h', 33, 'h', 41, '#22c55e'),
+        // OR(42) -> LED Y
+        _w('g', 42, 'g', 48, '#22c55e'),
+        _w('j', 52, 'BN', 52, '#1e293b')
+      ];
+      return { components, wires, bottomRailMode: 'digital' };
+    }
+  },
+
+  // ==================== LAB 11.2: MUX 4-1 ====================
+  lab11_2: {
+    title: 'Lab 11.2: Bộ chọn kênh MUX 4-1',
+    note: 'Chọn kênh bằng <b>S1, S0</b>: <code>00→I0</code>, <code>01→I1</code>, <code>10→I2</code>, <code>11→I3</code>. Xây dựng từ 74LS04 (NOT), 2× 74LS08 (AND), và 74LS32 (OR 4 đầu vào).',
+    build: () => {
+      // 74LS04 at col 15: 1A=f15(S1)->1Y=f16(S1bar); 2A=f17(S0)->2Y=f18(S0bar); VCC=e15, GND=f21
+      // 74LS08 #1 (AND1) at col 24: select minterms M0..M3
+      //   G1: 1A=f24(S1bar), 1B=f25(S0bar) -> 1Y=f26 (M0)
+      //   G2: 2A=f27(S1bar), 2B=f28(S0)    -> 2Y=f29 (M1)
+      //   G3: 3A=e29(S1),    3B=e28(S0bar) -> 3Y=e30 (M2)
+      //   G4: 4A=e26(S1),    4B=e25(S0)    -> 4Y=e27 (M3)
+      // 74LS08 #2 (AND2) at col 34: M0..M3 AND I0..I3
+      //   G1: 1A=f34(M0), 1B=f35(I0) -> 1Y=f36 (T0)
+      //   G2: 2A=f37(M1), 2B=f38(I1) -> 2Y=f39 (T1)
+      //   G3: 3A=e39(M2), 3B=e38(I2) -> 3Y=e40 (T2)
+      //   G4: 4A=e36(M3), 4B=e35(I3) -> 4Y=e37 (T3)
+      // 74LS32 (OR4) at col 44:
+      //   G1: 1A=f44(T0), 1B=f45(T1) -> 1Y=f46 (O1)
+      //   G2: 2A=f47(T2), 2B=f48(T3) -> 2Y=f49 (O2)
+      //   G3: 3A=e49(O1), 3B=e48(O2) -> 3Y=e50 (Y)
+      const components = [
+        _c('LOGIC_IN', { row: 'a', col: 4, state: 0, label: 'S1' }),
+        _c('LOGIC_IN', { row: 'a', col: 7, state: 1, label: 'S0' }),
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 0, label: 'I0' }),
+        _c('LOGIC_IN', { row: 'j', col: 6, state: 1, label: 'I1' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 0, label: 'I2' }),
+        _c('LOGIC_IN', { row: 'j', col: 12, state: 1, label: 'I3' }),
+        _c('74LS04', { row: 'e', col: 15 }),
+        _c('74LS08', { row: 'e', col: 24, label: 'AND1' }),
+        _c('74LS08', { row: 'e', col: 34, label: 'AND2' }),
+        _c('74LS32', { row: 'e', col: 44, label: 'OR4' }),
+        _c('RESISTOR', { row: 'c', col: 53, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: 'c', col: 56, label: 'Y' })
+      ];
+      const wires = [
+        // Power
+        _w('a', 15, 'TP', 15, '#ef4444'), _w('j', 21, 'BN', 21, '#1e293b'),
+        _w('a', 24, 'TP', 24, '#ef4444'), _w('j', 30, 'BN', 30, '#1e293b'),
+        _w('a', 34, 'TP', 34, '#ef4444'), _w('j', 40, 'BN', 40, '#1e293b'),
+        _w('a', 44, 'TP', 44, '#ef4444'), _w('j', 50, 'BN', 50, '#1e293b'),
+
+        // S1 (U_4) -> NOT1(f15), AND1.3A(e29), AND1.4A(e26)
+        _w('b', 4, 'g', 15, '#eab308'),
+        _w('c', 4, 'c', 26, '#eab308'),
+        _w('c', 26, 'c', 29, '#eab308'),
+        // S0 (U_7) -> NOT2(f17), AND1.2B(f28), AND1.4B(e25)
+        _w('b', 7, 'g', 17, '#3b82f6'),
+        _w('d', 7, 'd', 25, '#3b82f6'),
+        _w('h', 17, 'h', 28, '#3b82f6'),
+        // S1bar (f16) -> AND1.1A(f24), AND1.2A(f27)
+        _w('g', 16, 'g', 24, '#f97316'),
+        _w('g', 24, 'g', 27, '#f97316'),
+        // S0bar (f18) -> AND1.1B(f25), AND1.3B(e28)
+        _w('i', 18, 'i', 25, '#a855f7'),
+        _w('g', 18, 'd', 28, '#a855f7'),
+
+        // M0..M3 -> AND2
+        _w('g', 26, 'g', 34, '#22c55e'), // M0
+        _w('h', 29, 'h', 37, '#22c55e'), // M1
+        _w('c', 30, 'c', 39, '#22c55e'), // M2
+        _w('b', 27, 'b', 36, '#22c55e'), // M3
+
+        // I0..I3 -> AND2
+        _w('i', 3, 'i', 35, '#f8fafc'),  // I0
+        _w('h', 6, 'h', 38, '#f8fafc'),  // I1
+        _w('g', 9, 'd', 38, '#f8fafc'),  // I2
+        _w('g', 12, 'd', 35, '#f8fafc'), // I3
+
+        // T0..T3 -> OR4
+        _w('g', 36, 'g', 44, '#eab308'), // T0
+        _w('h', 39, 'h', 45, '#eab308'), // T1
+        _w('d', 40, 'g', 47, '#3b82f6'), // T2
+        _w('c', 37, 'g', 48, '#3b82f6'), // T3
+
+        // O1(f46)->e49, O2(f49)->e48
+        _w('g', 46, 'd', 49, '#22c55e'),
+        _w('g', 49, 'd', 48, '#22c55e'),
+
+        // Y(e50) -> Resistor(c53..56) -> LED(c56,57) -> GND
+        _w('c', 50, 'c', 53, '#22c55e'),
+        _w('a', 57, 'TN', 57, '#1e293b')
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        probes: {
+          ch1: { row: 'd', col: 4 },  // S1
+          ch2: { row: 'c', col: 7 },  // S0
+          ch3: { row: 'c', col: 50 }  // Y
+        }
+      };
+    }
+  },
+
+  // ==================== LAB 12: 4-BIT ADDER-SUBTRACTOR + 7-SEG ====================
+  lab12: {
+    title: 'Lab 12: Bộ cộng-trừ 4-bit + LED 7-thanh',
+    note: '<b>A = A3A2A1A0</b> (mặc định 0101 = 5), <b>B = B3B2B1B0</b> (0011 = 3). Click <b>Sub</b>: 0 = Cộng (5+3=<b>8</b>), 1 = Trừ (5−3=<b>2</b>)!',
+    build: () => {
+      // 74LS86 at col 14 (4 XOR for B0..B3 ^ Sub)
+      // 74LS83 at col 26 (VCC=5->f30, GND=12->e30; A1=e32, A2=f33, A3=f28, A4=f26; B1=e31, B2=f32, B3=f29, B4=e26; C0=e29; S1=e33, S2=f31, S3=f27, S4=e27)
+      // 74LS247 at col 39 (VCC=e39, GND=f46; A=f45, B=f39, C=f40, D=f44; a=e42, b=e43, c=e44, d=e45, e=e46, f=e40, g=e41)
+      // SEG7_CA at col 53 (f53=e, f54=d, f55=COM, f56=c, f57=dp | e53=g, e54=f, e55=COM, e56=a, e57=b)
+      const components = [
+        // A0..A3 (top)
+        _c('LOGIC_IN', { row: 'a', col: 3, state: 1, label: 'A0' }),
+        _c('LOGIC_IN', { row: 'a', col: 5, state: 0, label: 'A1' }),
+        _c('LOGIC_IN', { row: 'a', col: 7, state: 1, label: 'A2' }),
+        _c('LOGIC_IN', { row: 'a', col: 9, state: 0, label: 'A3' }),
+        // B0..B3 (bottom)
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 1, label: 'B0' }),
+        _c('LOGIC_IN', { row: 'j', col: 5, state: 1, label: 'B1' }),
+        _c('LOGIC_IN', { row: 'j', col: 7, state: 0, label: 'B2' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 0, label: 'B3' }),
+        // Add/Sub mode (0=Add, 1=Sub)
+        _c('LOGIC_IN', { row: 'j', col: 11, state: 0, label: 'Sub' }),
+        // ICs
+        _c('74LS86', { row: 'e', col: 14 }),
+        _c('74LS83', { row: 'e', col: 26 }),
+        _c('74LS247', { row: 'e', col: 39 }),
+        _c('SEG7_CA', { row: 'e', col: 53 }),
+        // 330 ohm resistor on SEG7 COM+ to +5V
+        _c('RESISTOR', { row: 'b', col: 55, span: 3, resistance: 330 })
+      ];
+      const wires = [
+        // Power for 74LS86 (VCC=e14, GND=f20)
+        _w('a', 14, 'TP', 14, '#ef4444'), _w('j', 20, 'BN', 20, '#1e293b'),
+        // Power for 74LS83 (VCC=pin5=f30, GND=pin12=e30)
+        _w('j', 30, 'BP', 30, '#ef4444'), _w('a', 30, 'TN', 30, '#1e293b'),
+        // Power for 74LS247 (VCC=e39, GND=f46)
+        _w('a', 39, 'TP', 39, '#ef4444'), _w('j', 46, 'BN', 46, '#1e293b'),
+        // SEG7 COM+ resistor (U_55 -> U_58 -> +5V)
+        _w('a', 58, 'TP', 58, '#ef4444'),
+
+        // Sub (L_11) -> all 4 XOR second inputs (f15, f18, e18, e15) + 74LS83 C0 (pin13 = e29)
+        _w('i', 11, 'i', 15, '#a855f7'),
+        _w('i', 15, 'i', 18, '#a855f7'),
+        _w('h', 11, 'd', 18, '#a855f7'),
+        _w('c', 18, 'c', 15, '#a855f7'),
+        _w('b', 15, 'b', 29, '#a855f7'), // C0 = pin 13 (e29)
+
+        // B0..B3 -> XOR gates: B0->1A(f14), B1->2A(f17), B2->3A(e19), B3->4A(e16)
+        _w('i', 3, 'i', 14, '#3b82f6'),
+        _w('h', 5, 'h', 17, '#3b82f6'),
+        _w('g', 7, 'd', 19, '#3b82f6'),
+        _w('g', 9, 'd', 16, '#3b82f6'),
+
+        // XOR outs -> 74LS83 B1..B4:
+        // 1Y(f16)->B1(pin11=e31), 2Y(f19)->B2(pin7=f32), 3Y(e20)->B3(pin4=f29), 4Y(e17)->B4(pin16=e26)
+        _w('g', 16, 'c', 31, '#3b82f6'),
+        _w('g', 19, 'g', 32, '#3b82f6'),
+        _w('d', 20, 'g', 29, '#3b82f6'),
+        _w('b', 17, 'b', 26, '#3b82f6'),
+
+        // A0..A3 -> 74LS83 A1..A4:
+        // A0(U_3)->A1(pin10=e32), A1(U_5)->A2(pin8=f33), A2(U_7)->A3(pin3=f28), A3(U_9)->A4(pin1=f26)
+        _w('b', 3, 'b', 32, '#eab308'),
+        _w('c', 5, 'h', 33, '#eab308'),
+        _w('c', 7, 'h', 28, '#eab308'),
+        _w('d', 9, 'h', 26, '#eab308'),
+
+        // 74LS83 Sums -> 74LS247 BCD inputs (A=f45, B=f39, C=f40, D=f44)
+        // S1(pin9=e33)->A(f45), S2(pin6=f31)->B(f39), S3(pin2=f27)->C(f40), S4(pin15=e27)->D(f44)
+        _w('c', 33, 'g', 45, '#22c55e'),
+        _w('i', 31, 'i', 39, '#22c55e'),
+        _w('h', 27, 'h', 40, '#22c55e'),
+        _w('c', 27, 'g', 44, '#22c55e'),
+
+        // 74LS247 outputs (a=e42, b=e43, c=e44, d=e45, e=e46, f=e40, g=e41) -> SEG7_CA (col 53)
+        // SEG7: a=e56, b=e57, c=f56, d=f54, e=f53, f=e54, g=e53
+        _w('b', 42, 'b', 56, '#f97316'), // a
+        _w('c', 43, 'c', 57, '#f97316'), // b
+        _w('d', 44, 'g', 56, '#f97316'), // c
+        _w('d', 45, 'g', 54, '#f97316'), // d
+        _w('c', 46, 'g', 53, '#f97316'), // e
+        _w('a', 40, 'a', 54, '#f97316'), // f
+        _w('b', 41, 'b', 53, '#f97316')  // g
+      ];
+      return { components, wires, bottomRailMode: 'digital' };
+    }
+  },
+
+  // ==================== LAB 13.1: D FLIP-FLOP FROM NAND + NOT ====================
+  lab13_1: {
+    title: 'Lab 13.1: Flip-Flop D từ 74LS00 + 74LS04',
+    note: 'Đặt mức <b>D</b> (0 hoặc 1), sau đó click giữ nút <b>CLK</b> (hoặc đổi CLK lên 1) để chốt dữ liệu ra <b>Q</b> và <b>Q̅</b>.',
+    build: () => {
+      // 74LS04 at col 16: 1A=f16 (D), 1Y=f17 (Dbar)
+      // 74LS00 at col 28:
+      //   G1: 1A=f28(D), 1B=f29(CLK) -> 1Y=f30 (Sbar)
+      //   G2: 2A=f31(Dbar), 2B=f32(CLK) -> 2Y=f33 (Rbar)
+      //   G3: 3A=e33(Sbar), 3B=e32(Qbar) -> 3Y=e34 (Q)
+      //   G4: 4A=e30(Rbar), 4B=e29(Q) -> 4Y=e31 (Qbar)
+      const components = [
+        _c('LOGIC_IN', { row: 'j', col: 7, state: 1, label: 'D' }),
+        _c('LOGIC_IN', { row: 'j', col: 11, state: 0, label: 'CLK' }),
+        _c('74LS04', { row: 'e', col: 16 }),
+        _c('74LS00', { row: 'e', col: 28 }),
+        _c('RESISTOR', { row: 'c', col: 42, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: 'c', col: 45, label: 'Q' }),
+        _c('RESISTOR', { row: 'h', col: 42, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: 'h', col: 45, label: 'Q̄' })
+      ];
+      const wires = [
+        _w('a', 16, 'TP', 16, '#ef4444'), _w('j', 22, 'BN', 22, '#1e293b'),
+        _w('a', 28, 'TP', 28, '#ef4444'), _w('j', 34, 'BN', 34, '#1e293b'),
+        // D -> NOT(f16) & G1.1A(f28)
+        _w('i', 7, 'i', 16, '#eab308'),
+        _w('h', 7, 'h', 28, '#eab308'),
+        // Dbar(f17) -> G2.2A(f31)
+        _w('g', 17, 'g', 31, '#f97316'),
+        // CLK(L_11) -> G1.1B(f29) & G2.2B(f32)
+        _w('i', 11, 'i', 29, '#3b82f6'),
+        _w('i', 29, 'i', 32, '#3b82f6'),
+        // Sbar(f30) -> G3.3A(e33)
+        _w('g', 30, 'd', 33, '#22c55e'),
+        // Rbar(f33) -> G4.4A(e30)
+        _w('g', 33, 'd', 30, '#a855f7'),
+        // Cross-coupling: Q(e34) -> G4.4B(e29), Qbar(e31) -> G3.3B(e32)
+        _w('b', 34, 'b', 29, '#22c55e'),
+        _w('c', 31, 'c', 32, '#eab308'),
+        // LEDs
+        _w('c', 34, 'c', 42, '#22c55e'),
+        _w('a', 46, 'TN', 46, '#1e293b'),
+        _w('d', 31, 'g', 42, '#eab308'),
+        _w('j', 46, 'BN', 46, '#1e293b')
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        probes: { ch1: { row: 'g', col: 7 }, ch2: { row: 'g', col: 11 }, ch3: { row: 'c', col: 34 } }
+      };
+    }
+  },
+
+  // ==================== LAB 13.2: J-K FLIP-FLOP FROM 74LS08 + 74LS00 ====================
+  lab13_2: {
+    title: 'Lab 13.2: Flip-Flop J-K từ 74LS08 + 74LS00',
+    note: 'Sơ đồ Hình 2 Lab 13: 2 cổng AND (74LS08) + 4 cổng NAND (74LS00). Đặt <b>J, K</b> rồi bật <b>CLK = 1</b> (rồi về 0) để kiểm tra bảng thật: <code>00</code> giữ, <code>10</code> Set (Q=1), <code>01</code> Reset (Q=0), <code>11</code> Toggle.',
+    build: () => {
+      // 74LS08 at col 17: 1A=f17(J), 1B=f18(Qbar)->1Y=f19; 2A=f20(K), 2B=f21(Q)->2Y=f22; VCC=e17, GND=f23
+      // 74LS00 at col 29:
+      //   G1: 1A=f29(J.Qbar), 1B=f30(CLK) -> 1Y=f31 (Sbar)
+      //   G2: 2A=f32(K.Q),    2B=f33(CLK) -> 2Y=f34 (Rbar)
+      //   G3: 3A=e34(Sbar),   3B=e33(Qbar)-> 3Y=e35 (Q)
+      //   G4: 4A=e31(Rbar),   4B=e30(Q)   -> 4Y=e32 (Qbar)
+      const components = [
+        _c('LOGIC_IN', { row: 'j', col: 5, state: 1, label: 'J' }),
+        _c('LOGIC_IN', { row: 'j', col: 8, state: 0, label: 'CLK' }),
+        _c('LOGIC_IN', { row: 'j', col: 11, state: 0, label: 'K' }),
+        _c('74LS08', { row: 'e', col: 17 }),
+        _c('74LS00', { row: 'e', col: 29 }),
+        _c('RESISTOR', { row: 'c', col: 43, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: 'c', col: 46, label: 'Q' }),
+        _c('RESISTOR', { row: 'h', col: 43, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: 'h', col: 46, label: 'Q̄' })
+      ];
+      const wires = [
+        // Power
+        _w('a', 17, 'TP', 17, '#ef4444'), _w('j', 23, 'BN', 23, '#1e293b'),
+        _w('a', 29, 'TP', 29, '#ef4444'), _w('j', 35, 'BN', 35, '#1e293b'),
+
+        // J -> AND1.1A(f17), K -> AND2.2A(f20)
+        _w('i', 5, 'i', 17, '#eab308'),
+        _w('h', 11, 'h', 20, '#f97316'),
+
+        // CLK -> NAND1.1B(f30) & NAND2.2B(f33)
+        _w('g', 8, 'g', 30, '#3b82f6'),
+        _w('i', 30, 'i', 33, '#3b82f6'),
+
+        // AND outs -> NAND1.1A(f29) & NAND2.2A(f32)
+        _w('g', 19, 'g', 29, '#eab308'),
+        _w('h', 22, 'h', 32, '#f97316'),
+
+        // Sbar(f31) -> G3.3A(e34); Rbar(f34) -> G4.4A(e31)
+        _w('g', 31, 'd', 34, '#22c55e'),
+        _w('g', 34, 'd', 31, '#a855f7'),
+
+        // Cross-coupling: Q(e35) -> G4.4B(e30) & AND2.2B(f21); Qbar(e32) -> G3.3B(e33) & AND1.1B(f18)
+        _w('b', 35, 'b', 30, '#22c55e'),
+        _w('a', 35, 'g', 21, '#22c55e'),
+        _w('c', 32, 'c', 33, '#eab308'),
+        _w('d', 32, 'g', 18, '#eab308'),
+
+        // LEDs
+        _w('c', 35, 'c', 43, '#22c55e'), _w('a', 47, 'TN', 47, '#1e293b'),
+        _w('d', 32, 'g', 43, '#eab308'), _w('j', 47, 'BN', 47, '#1e293b')
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        probes: {
+          ch1: { row: 'g', col: 5 },  // J
+          ch2: { row: 'g', col: 11 }, // K
+          ch3: { row: 'h', col: 8 },  // CLK
+          ch4: { row: 'c', col: 35 }, // Q
+          ch5: { row: 'b', col: 32 }  // Qbar
+        }
+      };
+    }
+  },
+
+  // ==================== LAB 14.1: 4-BIT ASYNC COUNTER (2x 74LS74 + 74LS247) ====================
+  lab14_1: {
+    title: 'Lab 14.1: Bộ đếm không đồng bộ 4-bit (74LS74)',
+    note: 'Bấm nút <b>CHẠY</b> (hoặc <b>⚡ 1 Xung</b>) trên Máy phát xung (CLK) bên dưới để xem bộ đếm chạy 0 → 9 → ... trên LED 7-thanh!',
+    build: () => {
+      // IC1 74LS74 at col 8 (FF0: CLR=f8, D=f9, CLK=f10, PRE=f11, Q=f12, Qbar=f13; GND=f14; FF1: Qbar=e14, Q=e13, PRE=e12, CLK=e11, D=e10, CLR=e9; VCC=e8)
+      // IC2 74LS74 at col 20 (FF2: CLR=f20, D=f21, CLK=f22, PRE=f23, Q=f24, Qbar=f25; GND=f26; FF3: Qbar=e26, Q=e25, PRE=e24, CLK=e23, D=e22, CLR=e21; VCC=e20)
+      // 74LS247 at col 34 (VCC=e34, GND=f41; A=f40, B=f34, C=f35, D=f39; a=e37, b=e38, c=e39, d=e40, e=e41, f=e35, g=e36)
+      // SEG7_CA at col 48
+      const components = [
+        _c('74LS74', { row: 'e', col: 8, label: 'FF0/1' }),
+        _c('74LS74', { row: 'e', col: 20, label: 'FF2/3' }),
+        _c('74LS247', { row: 'e', col: 34 }),
+        _c('SEG7_CA', { row: 'e', col: 48 }),
+        _c('RESISTOR', { row: 'b', col: 50, span: 3, resistance: 330 })
+      ];
+      const wires = [
+        // Power
+        _w('a', 8, 'TP', 8, '#ef4444'), _w('j', 14, 'BN', 14, '#1e293b'),
+        _w('a', 20, 'TP', 20, '#ef4444'), _w('j', 26, 'BN', 26, '#1e293b'),
+        _w('a', 34, 'TP', 34, '#ef4444'), _w('j', 41, 'BN', 41, '#1e293b'),
+        _w('a', 53, 'TP', 53, '#ef4444'),
+
+        // Tie all PREbar & CLRbar to +5V
+        _w('j', 8, 'BP', 8, '#ef4444'), _w('j', 11, 'BP', 11, '#ef4444'),
+        _w('a', 9, 'TP', 9, '#ef4444'), _w('a', 12, 'TP', 12, '#ef4444'),
+        _w('j', 20, 'BP', 20, '#ef4444'), _w('j', 23, 'BP', 23, '#ef4444'),
+        _w('a', 21, 'TP', 21, '#ef4444'), _w('a', 24, 'TP', 24, '#ef4444'),
+
+        // Toggle feedback D = Qbar for all 4 FFs
+        _w('g', 13, 'g', 9, '#eab308'),  // FF0: Qbar(f13) -> D(f9)
+        _w('c', 14, 'c', 10, '#eab308'), // FF1: Qbar(e14) -> D(e10)
+        _w('g', 25, 'g', 21, '#eab308'), // FF2: Qbar(f25) -> D(f21)
+        _w('c', 26, 'c', 22, '#eab308'), // FF3: Qbar(e26) -> D(e22)
+
+        // Ripple clocks: Q0bar(f13) -> FF1.CLK(e11), Q1bar(e14) -> FF2.CLK(f22), Q2bar(f25) -> FF3.CLK(e23)
+        _w('h', 13, 'd', 11, '#3b82f6'),
+        _w('d', 14, 'g', 22, '#3b82f6'),
+        _w('h', 25, 'd', 23, '#3b82f6'),
+
+        // Q0(f12)->A(f40), Q1(e13)->B(f34), Q2(f24)->C(f35), Q3(e25)->D(f39)
+        _w('i', 12, 'i', 40, '#22c55e'),
+        _w('b', 13, 'g', 34, '#22c55e'),
+        _w('h', 24, 'h', 35, '#22c55e'),
+        _w('b', 25, 'g', 39, '#22c55e'),
+
+        // 74LS247 -> SEG7_CA
+        _w('b', 37, 'b', 51, '#f97316'), // a
+        _w('c', 38, 'c', 52, '#f97316'), // b
+        _w('d', 39, 'g', 51, '#f97316'), // c
+        _w('d', 40, 'g', 49, '#f97316'), // d
+        _w('c', 41, 'g', 48, '#f97316'), // e
+        _w('a', 35, 'a', 49, '#f97316'), // f
+        _w('b', 36, 'b', 48, '#f97316')  // g
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        clockTarget: { row: 'g', col: 10 }, // FF0.CLK (chân 3 của FF0/1)
+        probes: {
+          ch1: { row: 'j', col: 10 }, // CLK (cùng cột 10, không che nhãn CLK)
+          ch2: { row: 'g', col: 12 }, // Q0
+          ch3: { row: 'b', col: 13 }, // Q1
+          ch4: { row: 'g', col: 24 }, // Q2
+          ch5: { row: 'c', col: 25 }  // Q3 (chân 9 của FF2/3)
+        }
+      };
+    }
+  },
+
+  // ==================== LAB 14.2: EVEN / ODD COUNTER (2x 74LS76 + 74LS00 + 74LS08 + 74LS247) ====================
+  lab14_2: {
+    title: 'Lab 14.2: Bộ đếm đồng bộ chẵn/lẻ 4-bit (2× 74LS76)',
+    note: 'Thiết kế đồng bộ đủ <b>4 J-K FF (2× 74LS76)</b> + <b>74LS00</b> + <b>74LS08</b> (đúng bộ linh kiện Lab 14):<br>• <b>FF0 chốt M (Lẻ/Ch)</b>: <i>J0 = M, K0 = M̅ (74LS00)</i> — cả 4 bit Q3Q2Q1Q0 chỉ đổi theo xung <b>CLK</b> chung!<br>• <b>FF1–FF3 đếm MOD-5</b>: <i>J1=Q3̄, K1=1; J2=K2=Q1; J3=Q1·Q2 (74LS08), K3=1</i>.<br>• <b>Lẻ/Ch = 0</b>: <code>0→2→4→6→8→0</code> | <b>Lẻ/Ch = 1</b>: <code>1→3→5→7→9→1</code>.',
+    build: () => {
+      // IC1 74LS76 (JK0/1) at col 8 (cols 8..15):
+      //   f: 1=1CLK(8), 2=1PRE(9), 3=1CLR(10), 4=1J(11), 5=VCC(12), 6=2CLK(13), 7=2PRE(14), 8=2CLR(15)
+      //   e: 16=1K(8), 15=1Q=Q0(9), 14=1Qbar(10), 13=GND(11), 12=2K(12), 11=2Q=Q1(13), 10=2Qbar(14), 9=2J(15)
+      // IC2 74LS76 (JK2/3) at col 18 (cols 18..25):
+      //   f: 1=1CLK(18), 2=1PRE(19), 3=1CLR(20), 4=1J(21), 5=VCC(22), 6=2CLK(23), 7=2PRE(24), 8=2CLR(25)
+      //   e: 16=1K(18), 15=1Q=Q2(19), 14=1Qbar(20), 13=GND(21), 12=2K(22), 11=2Q=Q3(23), 10=2Qbar=Q3bar(24), 9=2J(25)
+      // IC3 74LS00 (NAND -> Mbar) at col 27: VCC=e27, GND=f33; 1A=f27, 1B=f28 -> 1Y=f29
+      // IC4 74LS08 (AND -> Q1.Q2) at col 35: VCC=e35, GND=f41; 1A=f35, 1B=f36 -> 1Y=f37
+      // IC5 74LS247 at col 43: VCC=e43, GND=f50; B=f43, C=f44, D=f48, A=f49; f=e44, g=e45, a=e46, b=e47, c=e48, d=e49, e=e50
+      // SEG7_CA at col 53: f53=e, f54=d, f55=COM, f56=c, f57=dp | e53=g, e54=f, e55=COM, e56=a, e57=b
+      const components = [
+        _c('LOGIC_IN', { row: 'j', col: 4, state: 0, label: 'Lẻ/Ch' }),
+        _c('74LS76', { row: 'e', col: 8, label: 'JK0/1' }),
+        _c('74LS76', { row: 'e', col: 18, label: 'JK2/3' }),
+        _c('74LS00', { row: 'e', col: 27 }),
+        _c('74LS08', { row: 'e', col: 35 }),
+        _c('74LS247', { row: 'e', col: 43 }),
+        _c('SEG7_CA', { row: 'e', col: 53 }),
+        _c('RESISTOR', { row: 'b', col: 55, span: 3, resistance: 330 })
+      ];
+      const wires = [
+        // Power
+        _w('j', 12, 'BP', 12, '#ef4444'), _w('a', 11, 'TN', 11, '#1e293b'),
+        _w('j', 22, 'BP', 22, '#ef4444'), _w('a', 21, 'TN', 21, '#1e293b'),
+        _w('a', 27, 'TP', 27, '#ef4444'), _w('j', 33, 'BN', 33, '#1e293b'),
+        _w('a', 35, 'TP', 35, '#ef4444'), _w('j', 41, 'BN', 41, '#1e293b'),
+        _w('a', 43, 'TP', 43, '#ef4444'), _w('j', 50, 'BN', 50, '#1e293b'),
+        _w('a', 58, 'TP', 58, '#ef4444'),
+
+        // Tie all PREbar, CLRbar, K1(e12), K3(e22) to +5V
+        _w('j', 9, 'BP', 9, '#ef4444'), _w('j', 10, 'BP', 10, '#ef4444'),
+        _w('j', 14, 'BP', 14, '#ef4444'), _w('j', 15, 'BP', 15, '#ef4444'),
+        _w('j', 19, 'BP', 19, '#ef4444'), _w('j', 20, 'BP', 20, '#ef4444'),
+        _w('j', 24, 'BP', 24, '#ef4444'), _w('j', 25, 'BP', 25, '#ef4444'),
+        _w('a', 12, 'TP', 12, '#ef4444'), // K1 = 1
+        _w('a', 22, 'TP', 22, '#ef4444'), // K3 = 1
+
+        // Synchronous common CLK to all 4 J-K FFs: f8 -> f13 -> f18 -> f23
+        _w('h', 8, 'h', 13, '#3b82f6'),
+        _w('h', 13, 'h', 18, '#3b82f6'),
+        _w('h', 18, 'h', 23, '#3b82f6'),
+
+        // FF0 (chốt M): J0(f11) = M(L_4); M -> NAND(f27,f28) -> Mbar(f29) -> K0(e8)
+        _w('i', 4, 'i', 11, '#f8fafc'),
+        _w('i', 11, 'i', 27, '#f8fafc'),
+        _w('g', 27, 'g', 28, '#f8fafc'),
+        _w('g', 29, 'd', 8, '#a855f7'),
+
+        // FF1: J1(e15) = Q3bar(e24)
+        _w('c', 24, 'c', 15, '#a855f7'),
+
+        // FF2: J2(f21) = K2(e18) = Q1(e13)
+        _w('c', 13, 'c', 18, '#eab308'),
+        _w('d', 18, 'g', 21, '#eab308'),
+
+        // FF3: J3(e25) = Q1(e13) AND Q2(e19) via 74LS08 (1A=f35, 1B=f36 -> 1Y=f37)
+        _w('d', 13, 'g', 35, '#eab308'),
+        _w('d', 19, 'g', 36, '#22c55e'),
+        _w('g', 37, 'd', 25, '#f97316'),
+
+        // BCD outputs Q0..Q3 -> 74LS247 (A=f49, B=f43, C=f44, D=f48)
+        _w('d', 9, 'g', 49, '#22c55e'),  // Q0 -> A
+        _w('h', 35, 'h', 43, '#22c55e'), // Q1 -> B
+        _w('i', 36, 'i', 44, '#22c55e'), // Q2 -> C
+        _w('d', 23, 'g', 48, '#22c55e'), // Q3 -> D
+
+        // 74LS247 -> SEG7_CA (col 53)
+        _w('b', 46, 'b', 56, '#f97316'), // a
+        _w('c', 47, 'c', 57, '#f97316'), // b
+        _w('d', 48, 'g', 56, '#f97316'), // c
+        _w('d', 49, 'g', 54, '#f97316'), // d
+        _w('c', 50, 'g', 53, '#f97316'), // e
+        _w('a', 44, 'a', 54, '#f97316'), // f
+        _w('b', 45, 'b', 53, '#f97316')  // g
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        clockTarget: { row: 'g', col: 8 }, // Common CLK
+        probes: {
+          ch1: { row: 'j', col: 8 },  // CLK
+          ch2: { row: 'b', col: 9 },  // Q0 (FF0)
+          ch3: { row: 'b', col: 13 }, // Q1 (FF1)
+          ch4: { row: 'b', col: 19 }, // Q2 (FF2)
+          ch5: { row: 'b', col: 23 }  // Q3 (FF3)
+        }
+      };
+    }
+  },
+
+  // ==================== LAB 15.1: 4-BIT SISO SHIFT REGISTER ====================
+  lab15_1: {
+    title: 'Lab 15.1: Thanh ghi dịch 4-bit SISO (74LS74)',
+    note: 'Chọn bit <b>Data</b> (0/1) rồi nhấn <b>⚡ 1 Xung</b> (hoặc <b>CHẠY</b>) trên máy phát xung CLK để quan sát bit dịch từ <b>Q0 → Q1 → Q2 → Q3</b>. Bấm <b>CLR̄ = 0</b> để xóa.',
+    build: () => {
+      const components = [
+        _c('LOGIC_IN', { row: 'j', col: 5, state: 1, label: 'Data' }),
+        _c('LOGIC_IN', { row: 'a', col: 5, state: 1, label: 'CLR̄' }),
+        _c('74LS74', { row: 'e', col: 11, label: 'FF0/1' }),
+        _c('74LS74', { row: 'e', col: 23, label: 'FF2/3' }),
+        // 4 output LEDs Q0..Q3
+        _c('RESISTOR', { row: 'h', col: 36, span: 2, resistance: 330 }),
+        _c('LED_GREEN', { row: 'h', col: 38, label: 'Q0' }),
+        _c('RESISTOR', { row: 'h', col: 42, span: 2, resistance: 330 }),
+        _c('LED_GREEN', { row: 'h', col: 44, label: 'Q1' }),
+        _c('RESISTOR', { row: 'h', col: 48, span: 2, resistance: 330 }),
+        _c('LED_GREEN', { row: 'h', col: 50, label: 'Q2' }),
+        _c('RESISTOR', { row: 'h', col: 54, span: 2, resistance: 330 }),
+        _c('LED_RED', { row: 'h', col: 56, label: 'Q3' })
+      ];
+      const wires = [
+        // Power
+        _w('a', 11, 'TP', 11, '#ef4444'), _w('j', 17, 'BN', 17, '#1e293b'),
+        _w('a', 23, 'TP', 23, '#ef4444'), _w('j', 29, 'BN', 29, '#1e293b'),
+        // PREbar = +5V
+        _w('j', 14, 'BP', 14, '#ef4444'), _w('a', 15, 'TP', 15, '#ef4444'),
+        _w('j', 26, 'BP', 26, '#ef4444'), _w('a', 27, 'TP', 27, '#ef4444'),
+        // Common CLRbar (U_5) -> f11, e12, f23, e24
+        _w('b', 5, 'b', 12, '#a855f7'),
+        _w('c', 12, 'g', 11, '#a855f7'),
+        _w('b', 12, 'b', 24, '#a855f7'),
+        _w('c', 24, 'g', 23, '#a855f7'),
+        // Common CLK: FF0.CLK(f13), FF1.CLK(e14), FF2.CLK(f25), FF3.CLK(e26)
+        _w('h', 13, 'd', 14, '#3b82f6'),
+        _w('c', 14, 'g', 25, '#3b82f6'),
+        _w('h', 25, 'd', 26, '#3b82f6'),
+        // Data chain: Data(L_5)->FF0.D(f12), FF0.Q(f15)->FF1.D(e13), FF1.Q(e16)->FF2.D(f24), FF2.Q(f27)->FF3.D(e25)
+        _w('i', 5, 'i', 12, '#eab308'),
+        _w('g', 15, 'd', 13, '#22c55e'),
+        _w('d', 16, 'g', 24, '#22c55e'),
+        _w('g', 27, 'd', 25, '#22c55e'),
+        // Q0..Q3 to LEDs
+        _w('h', 15, 'g', 36, '#22c55e'), _w('j', 39, 'BN', 39, '#1e293b'),
+        _w('c', 16, 'g', 42, '#22c55e'), _w('j', 45, 'BN', 45, '#1e293b'),
+        _w('h', 27, 'g', 48, '#22c55e'), _w('j', 51, 'BN', 51, '#1e293b'),
+        _w('c', 28, 'g', 54, '#ef4444'), _w('j', 57, 'BN', 57, '#1e293b')
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        clockTarget: { row: 'g', col: 13 },
+        probes: {
+          ch1: { row: 'j', col: 13 }, // CLK
+          ch2: { row: 'g', col: 15 }, // Q0
+          ch3: { row: 'c', col: 16 }, // Q1
+          ch4: { row: 'g', col: 27 }, // Q2
+          ch5: { row: 'c', col: 28 }  // Q3
+        }
+      };
+    }
+  },
+
+  // ==================== LAB 15.2: 4-BIT PISO SHIFT REGISTER (74LS157 + 2x 74LS74) ====================
+  lab15_2: {
+    title: 'Lab 15.2: Thanh ghi dịch 4-bit PISO (74LS157 + 74LS74)',
+    note: '• Đặt <b>Sh/Ld = 0</b> (Nạp song song), chọn <b>D0..D3</b> rồi nhấn <b>⚡ 1 Xung</b> để nạp cả 4 bit vào Q0..Q3.<br>• Đổi <b>Sh/Ld = 1</b> (Dịch), nhấn <b>⚡ 1 Xung</b> để dịch nối tiếp từ <b>Ser → Q0 → Q1 → Q2 → Q3 (Out)</b>.',
+    build: () => {
+      // 74LS157 at col 14 (cols 14..21):
+      //   f: 1=S(14), 2=I0a(15), 3=I1a(16), 4=Za(17), 5=I0b(18), 6=I1b(19), 7=Zb(20), 8=GND(21)
+      //   e: 16=VCC(14), 15=Ebar(15), 14=I0c(16), 13=I1c(17), 12=Zc(18), 11=I0d(19), 10=I1d(20), 9=Zd(21)
+      // 74LS74 #1 (FF0/1) at col 24 (cols 24..30):
+      //   f: CLR0=24, D0=25, CLK0=26, PRE0=27, Q0=28, Q0bar=29, GND=30
+      //   e: VCC=24, CLR1=25, D1=26, CLK1=27, PRE1=28, Q1=29, Q1bar=30
+      // 74LS74 #2 (FF2/3) at col 33 (cols 33..39):
+      //   f: CLR2=33, D2=34, CLK2=35, PRE2=36, Q2=37, Q2bar=38, GND=39
+      //   e: VCC=33, CLR3=34, D3=35, CLK3=36, PRE3=37, Q3=38, Q3bar=39
+      const components = [
+        // Parallel inputs D0..D3 (top)
+        _c('LOGIC_IN', { row: 'a', col: 3, state: 1, label: 'D0' }),
+        _c('LOGIC_IN', { row: 'a', col: 5, state: 0, label: 'D1' }),
+        _c('LOGIC_IN', { row: 'a', col: 7, state: 1, label: 'D2' }),
+        _c('LOGIC_IN', { row: 'a', col: 9, state: 1, label: 'D3' }),
+        // Control & Serial inputs (bottom)
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 0, label: 'Sh/Ld' }),
+        _c('LOGIC_IN', { row: 'j', col: 6, state: 0, label: 'Ser' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 1, label: 'CLR̄' }),
+        // ICs
+        _c('74LS157', { row: 'e', col: 14, label: 'MUX' }),
+        _c('74LS74', { row: 'e', col: 24, label: 'FF0/1' }),
+        _c('74LS74', { row: 'e', col: 33, label: 'FF2/3' }),
+        // 4 Output LEDs Q0..Q3
+        _c('RESISTOR', { row: 'h', col: 42, span: 2, resistance: 330 }),
+        _c('LED_GREEN', { row: 'h', col: 44, label: 'Q0' }),
+        _c('RESISTOR', { row: 'h', col: 47, span: 2, resistance: 330 }),
+        _c('LED_GREEN', { row: 'h', col: 49, label: 'Q1' }),
+        _c('RESISTOR', { row: 'h', col: 52, span: 2, resistance: 330 }),
+        _c('LED_GREEN', { row: 'h', col: 54, label: 'Q2' }),
+        _c('RESISTOR', { row: 'h', col: 57, span: 2, resistance: 330 }),
+        _c('LED_RED', { row: 'h', col: 59, label: 'Out' })
+      ];
+      const wires = [
+        // Power
+        _w('a', 14, 'TP', 14, '#ef4444'), _w('j', 21, 'BN', 21, '#1e293b'),
+        _w('a', 15, 'TN', 15, '#1e293b'), // 74LS157 Ebar = GND (enabled)
+        _w('a', 24, 'TP', 24, '#ef4444'), _w('j', 30, 'BN', 30, '#1e293b'),
+        _w('a', 33, 'TP', 33, '#ef4444'), _w('j', 39, 'BN', 39, '#1e293b'),
+
+        // Tie all PREbar to +5V
+        _w('j', 27, 'BP', 27, '#ef4444'), _w('a', 28, 'TP', 28, '#ef4444'),
+        _w('j', 36, 'BP', 36, '#ef4444'), _w('a', 37, 'TP', 37, '#ef4444'),
+
+        // Sh/Ld(L_3) -> 74LS157 S(f14)
+        _w('i', 3, 'i', 14, '#f97316'),
+        // Serial In(L_6) -> 74LS157 I1a(f16)
+        _w('h', 6, 'h', 16, '#eab308'),
+
+        // Parallel D0..D3 -> 74LS157 I0a(f15), I0b(f18), I0c(e16), I0d(e19)
+        _w('b', 3, 'g', 15, '#3b82f6'),  // D0 -> I0a
+        _w('c', 5, 'g', 18, '#3b82f6'),  // D1 -> I0b
+        _w('b', 7, 'b', 16, '#3b82f6'),  // D2 -> I0c
+        _w('c', 9, 'c', 19, '#3b82f6'),  // D3 -> I0d
+
+        // Shift chain Q0..Q2 -> 74LS157 I1b(f19), I1c(e17), I1d(e20)
+        _w('h', 28, 'h', 19, '#22c55e'), // Q0(f28) -> I1b(f19)
+        _w('b', 29, 'b', 17, '#22c55e'), // Q1(e29) -> I1c(e17)
+        _w('g', 37, 'd', 20, '#22c55e'), // Q2(f37) -> I1d(e20)
+
+        // MUX outputs Za..Zd -> FF0..FF3 D pins
+        _w('g', 17, 'g', 25, '#eab308'), // Za(f17) -> FF0.D(f25)
+        _w('g', 20, 'd', 26, '#eab308'), // Zb(f20) -> FF1.D(e26)
+        _w('d', 18, 'g', 34, '#eab308'), // Zc(e18) -> FF2.D(f34)
+        _w('c', 21, 'c', 35, '#eab308'), // Zd(e21) -> FF3.D(e35)
+
+        // Common CLRbar (L_9) -> f24, e25, f33, e34
+        _w('i', 9, 'i', 24, '#a855f7'),
+        _w('g', 24, 'c', 25, '#a855f7'),
+        _w('b', 25, 'b', 34, '#a855f7'),
+        _w('d', 34, 'g', 33, '#a855f7'),
+
+        // Common CLK: FF0.CLK(f26) -> FF1.CLK(e27) -> FF2.CLK(f35) -> FF3.CLK(e36)
+        _w('h', 26, 'd', 27, '#3b82f6'),
+        _w('c', 27, 'g', 35, '#3b82f6'),
+        _w('h', 35, 'd', 36, '#3b82f6'),
+
+        // Q0..Q3 to LEDs
+        _w('i', 28, 'g', 42, '#22c55e'), _w('j', 45, 'BN', 45, '#1e293b'),
+        _w('c', 29, 'g', 47, '#22c55e'), _w('j', 50, 'BN', 50, '#1e293b'),
+        _w('i', 37, 'g', 52, '#22c55e'), _w('j', 55, 'BN', 55, '#1e293b'),
+        _w('c', 38, 'g', 57, '#ef4444'), _w('j', 60, 'BN', 60, '#1e293b')
+      ];
+      return {
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        clockTarget: { row: 'g', col: 26 }, // Common CLK
+        probes: {
+          ch1: { row: 'j', col: 26 }, // CLK
+          ch2: { row: 'g', col: 28 }, // Q0
+          ch3: { row: 'd', col: 29 }, // Q1
+          ch4: { row: 'h', col: 37 }, // Q2
+          ch5: { row: 'b', col: 38 }  // Q3 (Out)
+        }
+      };
+    }
+  },
+
+  // ==================== ĐỀ MẪU CÂU A: BÃI GỬI XE THÔNG MINH (0–6 XE) ====================
+  ck_cau_a: {
+    title: 'Đề mẫu Câu A: Bãi gửi xe thông minh (0–6 xe)',
+    note: '• Giữ <b>¬RST = 1</b> để chạy (bấm 0 rồi về 1 để xóa về 0).<br>• <b>Xe vào (A B)</b>: <code>10 → 11 → 01 → 00</code> (tăng 0→6, chặn ở 6).<br>• <b>Xe ra (A B)</b>: <code>01 → 11 → 10 → 00</code> (giảm 6→0, chặn ở 0).<br>• 4 LED phải (Bo 2): <b>CV</b> (Chiều vào), <b>ĐẦY</b> (6 xe), <b>CÒN</b> (chưa đầy), <b>TRỐNG</b> (0 xe).',
+    build: () => {
+      // ===== BO 1 =====
+      // Inputs: A(j3), B(j6), ¬RST(j9)
+      // 74LS08 (AND) at col 14 (14..20): VCC=e14, GND=f20
+      //   G1: 1A=f14(A),    1B=f15(B)       -> 1Y=f16 (CLK_CNT = A·B)
+      //   G2: 2A=f17(VAO),  2B=f18(¬ĐẦY)    -> 2Y=f19 (EN_UP)
+      //   G3: 3A=e19(Q1),   3B=e18(Q2)      -> 3Y=e20 (ĐẦY = Q1·Q2)
+      //   G4: 4A=e16(¬VAO), 4B=e15(¬TRỐNG)  -> 4Y=e17 (EN_DN)
+      // 74LS32 (OR) at col 24 (24..30): VCC=e24, GND=f30
+      //   G1: 1A=f24(A),     1B=f25(B)      -> 1Y=f26 (VAO.CLK = A+B)
+      //   G2: 2A=f27(EN_UP), 2B=f28(EN_DN)  -> 2Y=f29 (B0 = EN_UP + EN_DN)
+      //   G3: 3A=e29(Q0),    3B=e28(Q1)     -> 3Y=e30 (Q0+Q1)
+      //   G4: 4A=e26(Q0+Q1), 4B=e25(Q2)     -> 4Y=e27 (¬TRỐNG = Q0+Q1+Q2)
+      // 74LS04 (NOT) at col 34 (34..40): VCC=e34, GND=f40
+      //   G1: 1A=f34(¬TRỐNG) -> 1Y=f35 (TRỐNG)
+      //   G2: 2A=f36(ĐẦY)    -> 2Y=f37 (¬ĐẦY = CÒN CHỖ)
+      // 74LS283 (4-bit Adder) at col 44 (44..51): VCC=e44, GND=f51
+      //   f: 1=Σ2(44), 2=B2(45), 3=A2(46), 4=Σ1(47), 5=A1(48), 6=B1(49), 7=C0(50), 8=GND(51)
+      //   e: 16=VCC(44), 15=B3(45), 14=A3(46), 13=Σ3(47), 12=A4(48), 11=B4(49), 10=Σ4(50), 9=C4(51)
+      //
+      // ===== BO 2 =====
+      // 74LS74 #1 (VAO/Q0) at 2e col 6 (6..12): VCC=2e6, GND=2f12
+      //   FF1 (VAO): 1CLR=2f6, 1D=2f7(A), 1CLK=2f8(A+B), 1PRE=2f9, 1Q=2f10(VAO), 1Qbar=2f11(¬VAO)
+      //   FF2 (Q0):  2CLR=2e7, 2D=2e8(Σ1), 2CLK=2e9(A·B), 2PRE=2e10, 2Q=2e11(Q0), 2Qbar=2e12
+      // 74LS74 #2 (Q1/Q2) at 2e col 16 (16..22): VCC=2e16, GND=2f22
+      //   FF1 (Q1):  1CLR=2f16, 1D=2f17(Σ2), 1CLK=2f18(A·B), 1PRE=2f19, 1Q=2f20(Q1), 1Qbar=2f21
+      //   FF2 (Q2):  2CLR=2e17, 2D=2e18(Σ3), 2CLK=2e19(A·B), 2PRE=2e20, 2Q=2e21(Q2), 2Qbar=2e22
+      // 74LS247 (BCD) at 2e col 26 (26..33): VCC=2e26, GND=2f33
+      //   f: 1=B(26), 2=C(27), 3=LT(28), 4=BI(29), 5=RBI(30), 6=D(31), 7=A(32), 8=GND(33)
+      //   e: 16=VCC(26), 15=f(27), 14=g(28), 13=a(29), 12=b(30), 11=c(31), 10=d(32), 9=e(33)
+      // SEG7_CA at 2e col 38 (38..42): f38=e, f39=d, f40=COM, f41=c, f42=dp | e38=g, e39=f, e40=COM, e41=a, e42=b
+      // 4 Status LEDs on Bo 2 right (cols 46..58)
+      const components = [
+        // Bo 1: Inputs & Combinational Logic
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 0, label: 'A' }),
+        _c('LOGIC_IN', { row: 'j', col: 6, state: 0, label: 'B' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 1, label: '¬RST' }),
+        _c('74LS08', { row: 'e', col: 14, label: 'AND' }),
+        _c('74LS32', { row: 'e', col: 24, label: 'OR' }),
+        _c('74LS04', { row: 'e', col: 34, label: 'NOT' }),
+        _c('74LS283', { row: 'e', col: 44, label: 'ADDER' }),
+        // Bo 2: Registers, BCD Decoder, 7-Seg & 4 Status LEDs
+        _c('74LS74', { row: '2e', col: 6, label: 'VAO/Q0' }),
+        _c('74LS74', { row: '2e', col: 16, label: 'Q1/Q2' }),
+        _c('74LS247', { row: '2e', col: 26 }),
+        _c('SEG7_CA', { row: '2e', col: 38 }),
+        _c('RESISTOR', { row: '2b', col: 40, span: 3, resistance: 330 }),
+        // Status LEDs (top: CV, ĐẦY | bottom: CÒN, TRỐNG)
+        _c('RESISTOR', { row: '2c', col: 46, span: 3, resistance: 330 }),
+        _c('LED_BLUE', { row: '2c', col: 49, label: 'CV' }),
+        _c('RESISTOR', { row: '2c', col: 53, span: 3, resistance: 330 }),
+        _c('LED_RED', { row: '2c', col: 56, label: 'ĐẦY' }),
+        _c('RESISTOR', { row: '2h', col: 46, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2h', col: 49, label: 'CÒN' }),
+        _c('RESISTOR', { row: '2h', col: 53, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 56, label: 'TRỐNG' })
+      ];
+      const wires = [
+        // === 1. POWER & GND ===
+        // Bo 1 ICs
+        _w('a', 14, 'TP', 14, '#ef4444'), _w('j', 20, 'BN', 20, '#1e293b'),
+        _w('a', 24, 'TP', 24, '#ef4444'), _w('j', 30, 'BN', 30, '#1e293b'),
+        _w('a', 34, 'TP', 34, '#ef4444'), _w('j', 40, 'BN', 40, '#1e293b'),
+        _w('a', 44, 'TP', 44, '#ef4444'), _w('j', 51, 'BN', 51, '#1e293b'),
+        // Bo 2 ICs
+        _w('2a', 6, '2TP', 6, '#ef4444'),   _w('2j', 12, '2BN', 12, '#1e293b'),
+        _w('2a', 16, '2TP', 16, '#ef4444'), _w('2j', 22, '2BN', 22, '#1e293b'),
+        _w('2a', 26, '2TP', 26, '#ef4444'), _w('2j', 33, '2BN', 33, '#1e293b'),
+        // Tie all PREbar of 74LS74 to +5V
+        _w('2j', 9, '2BP', 9, '#ef4444'),   _w('2a', 10, '2TP', 10, '#ef4444'),
+        _w('2j', 19, '2BP', 19, '#ef4444'), _w('2a', 20, '2TP', 20, '#ef4444'),
+        // Tie 74LS247 LT/BI/RBI to +5V and D(pin6=2f31) to GND
+        _w('2j', 28, '2BP', 28, '#ef4444'), _w('2j', 29, '2BP', 29, '#ef4444'), _w('2j', 30, '2BP', 30, '#ef4444'),
+        _w('2j', 31, '2BN', 31, '#1e293b'),
+        // Tie 74LS283 unused inputs A4(e48), B4(e49), C0(f50) to GND
+        _w('a', 48, 'TN', 48, '#1e293b'), _w('a', 49, 'TN', 49, '#1e293b'), _w('j', 50, 'BN', 50, '#1e293b'),
+        // SEG7 COM+ resistor (2b40..2b43 -> +5V at col 43!)
+        _w('2a', 43, '2TP', 43, '#ef4444'),
+        // 4 Status LED cathodes -> GND
+        _w('2a', 50, '2TN', 50, '#1e293b'), _w('2a', 57, '2TN', 57, '#1e293b'),
+        _w('2j', 50, '2BN', 50, '#1e293b'), _w('2j', 57, '2BN', 57, '#1e293b'),
+
+        // === 2. INPUTS A, B, ¬RST ===
+        // A(j3) -> AND1.1A(f14), OR1.1A(f24), VAO.1D(2f7)
+        _w('i', 3, 'i', 14, '#eab308'),
+        _w('h', 14, 'h', 24, '#eab308'),
+        _w('g', 3, '2g', 7, '#eab308'),
+        // B(j6) -> AND1.1B(f15), OR1.1B(f25)
+        _w('i', 6, 'i', 15, '#f97316'),
+        _w('h', 15, 'h', 25, '#f97316'),
+        // ¬RST(j9) -> all 4 CLRbar (2f6, 2e7, 2f16, 2e17)
+        _w('g', 9, '2g', 6, '#a855f7'),
+        _w('2h', 6, '2d', 7, '#a855f7'),
+        _w('2i', 6, '2i', 16, '#a855f7'),
+        _w('2h', 16, '2d', 17, '#a855f7'),
+
+        // === 3. CLOCKS ===
+        // VAO.CLK = A+B: OR1.1Y(f26) -> VAO.1CLK(2f8)
+        _w('g', 26, '2g', 8, '#3b82f6'),
+        // Counter CLK = A·B: AND1.1Y(f16) -> Q0.2CLK(2e9), Q1.1CLK(2f18), Q2.2CLK(2e19)
+        _w('g', 16, '2c', 9, '#3b82f6'),
+        _w('2b', 9, '2g', 18, '#3b82f6'),
+        _w('2h', 18, '2c', 19, '#3b82f6'),
+
+        // === 4. DIRECTION (VAO / ¬VAO) & ENABLE UP/DOWN ===
+        // VAO(2f10) -> AND2.2A(f17) & LED CV(2b46)
+        _w('2g', 10, 'g', 17, '#3b82f6'),
+        _w('2i', 10, '2b', 46, '#3b82f6'),
+        // ¬VAO(2f11) -> AND4.4A(e16)
+        _w('2g', 11, 'd', 16, '#a855f7'),
+        // ĐẦY = Q1·Q2: AND3.3Y(e20) -> NOT2.2A(f36) & LED ĐẦY(2b53)
+        _w('c', 20, 'g', 36, '#ef4444'),
+        _w('d', 20, '2b', 53, '#ef4444'),
+        // ¬ĐẦY (CÒN CHỖ): NOT2.2Y(f37) -> AND2.2B(f18) & LED CÒN(2g46)
+        _w('h', 37, 'h', 18, '#22c55e'),
+        _w('g', 37, '2g', 46, '#22c55e'),
+        // ¬TRỐNG = Q0+Q1+Q2: OR3(e29=Q0, e28=Q1 -> e30) -> OR4(e26, e25=Q2 -> e27)
+        _w('c', 30, 'c', 26, '#eab308'),
+        // ¬TRỐNG(e27) -> NOT1.1A(f34) & AND4.4B(e15)
+        _w('d', 27, 'g', 34, '#eab308'),
+        _w('b', 27, 'b', 15, '#eab308'),
+        // TRỐNG: NOT1.1Y(f35) -> LED TRỐNG(2g53)
+        _w('g', 35, '2g', 53, '#eab308'),
+
+        // === 5. ADDER B INPUTS (B0 = EN_UP + EN_DN, B1 = B2 = EN_DN) ===
+        // EN_UP(f19) -> OR2.2A(f27)
+        _w('g', 19, 'g', 27, '#eab308'),
+        // EN_DN(e17) -> OR2.2B(f28), ADDER B2(f45), ADDER B3(e45)
+        _w('c', 17, 'g', 28, '#f97316'),
+        _w('b', 17, 'b', 45, '#f97316'), // B3 = e45
+        _w('d', 45, 'g', 45, '#f97316'), // B2 = f45
+        // B1 (LSB of B) = OR2.2Y(f29) -> ADDER B1(f49)
+        _w('h', 29, 'h', 49, '#eab308'),
+
+        // === 6. ADDER SUMS Σ1..Σ3 -> Q0..Q2 D INPUTS ===
+        _w('g', 47, '2d', 8, '#22c55e'),  // Σ1(f47) -> Q0.2D(2e8)
+        _w('g', 44, '2g', 17, '#22c55e'), // Σ2(f44) -> Q1.1D(2f17)
+        _w('d', 47, '2d', 18, '#22c55e'), // Σ3(e47) -> Q2.2D(2e18)
+
+        // === 7. REGISTER OUTPUTS Q0, Q1, Q2 -> ADDER A, LOGIC, 74LS247 ===
+        // Q0(2e11) -> 74LS247 A(2f32), ADDER A1(f48), OR3.3A(e29)
+        _w('2c', 11, '2g', 32, '#22c55e'),
+        _w('2d', 11, 'g', 48, '#22c55e'),
+        _w('h', 48, 'd', 29, '#22c55e'),
+        // Q1(2f20) -> 74LS247 B(2f26), ADDER A2(f46), OR3.3B(e28), AND3.3A(e19)
+        _w('2g', 20, '2g', 26, '#22c55e'),
+        _w('2h', 20, 'g', 46, '#22c55e'),
+        _w('h', 46, 'd', 28, '#22c55e'),
+        _w('b', 28, 'b', 19, '#22c55e'),
+        // Q2(2e21) -> 74LS247 C(2f27), ADDER A3(e46), OR4.4B(e25), AND3.3B(e18)
+        _w('2c', 21, '2g', 27, '#22c55e'),
+        _w('2d', 21, 'c', 46, '#22c55e'),
+        _w('b', 46, 'b', 25, '#22c55e'),
+        _w('c', 25, 'c', 18, '#22c55e'),
+
+        // === 8. 74LS247 -> SEG7_CA (col 38) ===
+        _w('2b', 29, '2b', 41, '#f97316'), // a
+        _w('2c', 30, '2c', 42, '#f97316'), // b
+        _w('2d', 31, '2g', 41, '#f97316'), // c
+        _w('2d', 32, '2g', 39, '#f97316'), // d
+        _w('2c', 33, '2g', 38, '#f97316'), // e
+        _w('2a', 27, '2a', 39, '#f97316'), // f
+        _w('2b', 28, '2b', 38, '#f97316')  // g
+      ];
+      return {
+        boardCount: 2,
+        linkBoardRails: true,
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        probes: {
+          ch1: { row: 'g', col: 3 },   // A
+          ch2: { row: 'g', col: 6 },   // B
+          ch3: { row: '2b', col: 11 }, // Q0
+          ch4: { row: '2i', col: 20 }, // Q1
+          ch5: { row: '2b', col: 21 }  // Q2
+        }
+      };
+    }
+  }
+};
