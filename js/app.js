@@ -211,6 +211,66 @@ class BreadboardApp {
 
   // ==================== EVENTS ====================
   bindEvents() {
+    // Theme toggle (Cozy Day <-> Cabin Night, persisted in localStorage)
+    const themeBtn = document.getElementById('btn-theme-toggle');
+    const applyTheme = (theme) => {
+      if (theme === 'night') {
+        document.documentElement.setAttribute('data-theme', 'night');
+        themeBtn.textContent = '☀️ Day';
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+        themeBtn.textContent = '🌙 Night';
+      }
+      try { localStorage.setItem('it2140_theme', theme); } catch (_) {}
+    };
+    const savedTheme = (() => { try { return localStorage.getItem('it2140_theme'); } catch (_) { return null; } })();
+    applyTheme(savedTheme === 'night' ? 'night' : 'day');
+    themeBtn.addEventListener('click', () => {
+      const isNight = document.documentElement.getAttribute('data-theme') === 'night';
+      applyTheme(isNight ? 'day' : 'night');
+    });
+
+    // Mobile / Narrow-screen sidebar drawers
+    const leftAside = document.querySelector('.sidebar-left');
+    const rightAside = document.querySelector('.sidebar-right');
+    const backdrop = document.getElementById('drawer-backdrop');
+    const closeDrawers = () => {
+      leftAside.classList.remove('drawer-open');
+      rightAside.classList.remove('drawer-open');
+      backdrop.classList.add('hidden');
+    };
+    const btnDrawerL = document.getElementById('btn-drawer-left');
+    const btnDrawerR = document.getElementById('btn-drawer-right');
+    if (btnDrawerL) {
+      btnDrawerL.addEventListener('click', () => {
+        const opening = !leftAside.classList.contains('drawer-open');
+        closeDrawers();
+        if (opening) {
+          leftAside.classList.add('drawer-open');
+          backdrop.classList.remove('hidden');
+        }
+      });
+    }
+    if (btnDrawerR) {
+      btnDrawerR.addEventListener('click', () => {
+        const opening = !rightAside.classList.contains('drawer-open');
+        closeDrawers();
+        if (opening) {
+          rightAside.classList.add('drawer-open');
+          backdrop.classList.remove('hidden');
+        }
+      });
+    }
+    if (backdrop) {
+      backdrop.addEventListener('click', closeDrawers);
+    }
+    // Auto-close left drawer after picking a component on narrow screens
+    document.getElementById('comp-library').addEventListener('click', (e) => {
+      if (e.target.closest('.comp-item') && window.innerWidth <= 980) {
+        closeDrawers();
+      }
+    });
+
     // Toolbar buttons
     document.getElementById('btn-mode-select').addEventListener('click', () => this.setMode('select'));
     document.getElementById('btn-mode-move').addEventListener('click', () => this.setMode('move'));
@@ -895,14 +955,14 @@ class BreadboardApp {
         });
       }
 
-      // Draw oscilloscope screen
+      // Draw CRT oscilloscope screen (Cozy 8-bit Woodcraft CRT palette)
       const w = canvas.width;
       const h = canvas.height;
-      ctx.fillStyle = '#050a14';
+      ctx.fillStyle = '#1B110E';
       ctx.fillRect(0, 0, w, h);
 
       // Grid
-      ctx.strokeStyle = '#132238';
+      ctx.strokeStyle = '#4A2E24';
       ctx.lineWidth = 1;
       for (let x = 0; x < w; x += 38) {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
@@ -1294,7 +1354,7 @@ class BreadboardApp {
 
     box.innerHTML = `
       <div class="wiring-toolbar">
-        <span style="font-size:11px;color:#94a3b8">Di chuột để sáng chân · Tick khi đã cắm</span>
+        <span style="font-size:11px;color:var(--text-secondary)">Di chuột để sáng chân · Tick khi đã cắm</span>
         <button id="btn-copy-wiring" class="mini-btn accent" title="Sao chép toàn bộ bảng đấu nối">📋 Copy</button>
       </div>
       ${renderGroup('🔴 Nguồn & Mass', powerNets)}
@@ -1400,7 +1460,7 @@ class BreadboardApp {
         <div class="insp-section">
           <div class="insp-title">Dây nối (Jumper Wire)</div>
           <div class="insp-sub">Tọa độ lỗ: <b>${wire.from.row}${wire.from.col} ↔ ${wire.to.row}${wire.to.col}</b></div>
-          ${netSummary ? `<div style="font-size:11.5px;line-height:1.5;background:#0f172a;padding:7px 8px;border-radius:5px;border:1px solid #334155;margin-bottom:8px">${netSummary}</div>` : ''}
+          ${netSummary ? `<div style="font-size:11.5px;line-height:1.5;background:var(--bg-surface);padding:7px 8px;border:2px solid var(--wood-dark);margin-bottom:8px;color:var(--text-primary)">${netSummary}</div>` : ''}
           <div class="insp-actions">
             <button id="insp-del-btn" class="tool-btn danger">🗑️ Xóa dây (Del)</button>
           </div>
@@ -1453,7 +1513,7 @@ class BreadboardApp {
         else stHtml = `<span style="color:#fde68a;font-weight:700">${v.toFixed(1)}V</span>`;
       }
       const connStr = this.describePinConnections(comp, p.num, netlist);
-      pinRows += `<tr><td>${p.num}</td><td><b>${p.name}</b></td><td>${stHtml}</td><td style="color:#cbd5e1;font-size:10px">${connStr}</td></tr>`;
+      pinRows += `<tr><td>${p.num}</td><td><b>${p.name}</b></td><td>${stHtml}</td><td style="color:var(--text-secondary);font-size:10px">${connStr}</td></tr>`;
     }
 
     box.innerHTML = `
@@ -1467,7 +1527,7 @@ class BreadboardApp {
         </div>
       </div>
       <div>
-        <div style="font-weight:700;font-size:12px;margin-bottom:4px;color:#7dd3fc">Sơ đồ chân & đấu nối thực:</div>
+        <div style="font-weight:700;font-size:11.5px;margin-bottom:4px;color:var(--crimson-main);font-family:var(--font-mono)">Sơ đồ chân & đấu nối thực:</div>
         <table class="pinout-table">
           <thead><tr><th>#</th><th>Tên</th><th>Mức</th><th>Nối tới</th></tr></thead>
           <tbody>${pinRows}</tbody>
