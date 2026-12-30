@@ -1500,5 +1500,155 @@ const PRESETS = {
         bottomRailMode: 'digital'
       };
     }
+  },
+
+  // ==================== ĐỀ 07 A (2): BỘ SINH DÃY KHÓA RING / JOHNSON ====================
+  de_07_a_2: {
+    title: 'Đề 07 A (2): Bộ sinh dãy khóa Ring / Johnson',
+    note: '• <b>¬NẠP = 0 → 1</b>: Nạp <code>Q0–Q3 = 1000</code> (dùng cho chế độ Ring). <b>¬XÓA = 0 → 1</b>: Xóa về <code>0000</code> (dùng cho Johnson).<br>• <b>MODE = 0 (Ring)</b>: <code>1000 → 0100 → 0010 → 0001 → 1000</code>.<br>• <b>MODE = 1 (Johnson)</b>: <code>0000 → 1000 → 1100 → 1110 → 1111 → 0111 → 0011 → 0001 → 0000</code>.<br>• Hàng trên Bo 2: <b>Q0–Q3</b> (xanh, dãy gốc). Hàng dưới Bo 2: <b>Y0–Y3 = Q ⊕ K</b> (vàng, dãy mã hóa theo khóa <b>K0–K3</b>). Bấm <b>CHẠY</b> hoặc <b>⚡ 1 Xung</b> trên Máy phát xung CLK!',
+    build: () => {
+      // ===== BO 1: MODE, ¬NẠP, ¬XÓA + 74LS08 + 74LS86 (FB) + 2x 74LS74 =====
+      // MODE(j3), ¬NẠP(j6), ¬XÓA(j9)
+      // 74LS08 (AND) at col 13 (13..19): VCC=e13, GND=f19; G1: 1A=f13(¬NẠP), 1B=f14(¬XÓA) -> 1Y=f15 (CLR123)
+      // 74LS86 #1 (FB_XOR) at col 23 (23..29): VCC=e23, GND=f29; G1: 1A=f23(MODE), 1B=f24(Q3) -> 1Y=f25 (D0)
+      // 74LS74 #1 (FF0/1) at col 33 (33..39): VCC=e33, GND=f39
+      //   FF0: 1CLR=f33(¬XÓA),   1D=f34(D0), 1CLK=f35(CLK), 1PRE=f36(¬NẠP), 1Q=f37(Q0), 1Qbar=f38
+      //   FF1: 2CLR=e34(CLR123), 2D=e35(Q0), 2CLK=e36(CLK), 2PRE=e37(+5V),  2Q=e38(Q1), 2Qbar=e39
+      // 74LS74 #2 (FF2/3) at col 43 (43..49): VCC=e43, GND=f49
+      //   FF2: 1CLR=f43(CLR123), 1D=f44(Q1), 1CLK=f45(CLK), 1PRE=f46(+5V),  1Q=f47(Q2), 1Qbar=f48
+      //   FF3: 2CLR=e44(CLR123), 2D=e45(Q2), 2CLK=e46(CLK), 2PRE=e47(+5V),  2Q=e48(Q3), 2Qbar=e49
+      //
+      // ===== BO 2: K0..K3 + 74LS86 #2 (ENC) + Q0..Q3 (Green) & Y0..Y3 (Yellow) =====
+      // K0(2j3), K1(2j6), K2(2j9), K3(2j12)
+      // 74LS86 #2 (ENC) at 2e col 16 (16..22): VCC=2e16, GND=2f22
+      //   G1: 1A=2f16(Q0), 1B=2f17(K0) -> 1Y=2f18(Y0)
+      //   G2: 2A=2f19(Q1), 2B=2f20(K1) -> 2Y=2f21(Y1)
+      //   G3: 3A=2e21(Q2), 3B=2e20(K2) -> 3Y=2e22(Y2)
+      //   G4: 4A=2e18(Q3), 4B=2e17(K3) -> 4Y=2e19(Y3)
+      const components = [
+        // Bo 1
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 1, label: 'MODE' }),
+        _c('LOGIC_IN', { row: 'j', col: 6, state: 1, label: '¬NẠP' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 1, label: '¬XÓA' }),
+        _c('74LS08', { row: 'e', col: 13, label: 'AND' }),
+        _c('74LS86', { row: 'e', col: 23, label: 'FB_XOR' }),
+        _c('74LS74', { row: 'e', col: 33, label: 'FF0/1' }),
+        _c('74LS74', { row: 'e', col: 43, label: 'FF2/3' }),
+        // Bo 2
+        _c('LOGIC_IN', { row: '2j', col: 3, state: 1, label: 'K0' }),
+        _c('LOGIC_IN', { row: '2j', col: 6, state: 0, label: 'K1' }),
+        _c('LOGIC_IN', { row: '2j', col: 9, state: 1, label: 'K2' }),
+        _c('LOGIC_IN', { row: '2j', col: 12, state: 0, label: 'K3' }),
+        _c('74LS86', { row: '2e', col: 16, label: 'ENC' }),
+        // Row Q0..Q3 (Green)
+        _c('RESISTOR', { row: '2c', col: 28, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 31, label: 'Q0' }),
+        _c('RESISTOR', { row: '2c', col: 35, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 38, label: 'Q1' }),
+        _c('RESISTOR', { row: '2c', col: 42, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 45, label: 'Q2' }),
+        _c('RESISTOR', { row: '2c', col: 49, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 52, label: 'Q3' }),
+        // Row Y0..Y3 (Yellow) aligned directly underneath
+        _c('RESISTOR', { row: '2h', col: 28, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 31, label: 'Y0' }),
+        _c('RESISTOR', { row: '2h', col: 35, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 38, label: 'Y1' }),
+        _c('RESISTOR', { row: '2h', col: 42, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 45, label: 'Y2' }),
+        _c('RESISTOR', { row: '2h', col: 49, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 52, label: 'Y3' })
+      ];
+      const wires = [
+        // === 1. POWER & GND ===
+        _w('a', 13, 'TP', 13, '#ef4444'), _w('j', 19, 'BN', 19, '#1e293b'),
+        _w('a', 23, 'TP', 23, '#ef4444'), _w('j', 29, 'BN', 29, '#1e293b'),
+        _w('a', 33, 'TP', 33, '#ef4444'), _w('j', 39, 'BN', 39, '#1e293b'),
+        _w('a', 43, 'TP', 43, '#ef4444'), _w('j', 49, 'BN', 49, '#1e293b'),
+        _w('2a', 16, '2TP', 16, '#ef4444'), _w('2j', 22, '2BN', 22, '#1e293b'),
+        // Tie FF1, FF2, FF3 PREbar to +5V
+        _w('a', 37, 'TP', 37, '#ef4444'),
+        _w('j', 46, 'BP', 46, '#ef4444'),
+        _w('a', 47, 'TP', 47, '#ef4444'),
+        // LED cathodes -> GND
+        _w('2a', 32, '2TN', 32, '#1e293b'), _w('2a', 39, '2TN', 39, '#1e293b'),
+        _w('2a', 46, '2TN', 46, '#1e293b'), _w('2a', 53, '2TN', 53, '#1e293b'),
+        _w('2j', 32, '2BN', 32, '#1e293b'), _w('2j', 39, '2BN', 39, '#1e293b'),
+        _w('2j', 46, '2BN', 46, '#1e293b'), _w('2j', 53, '2BN', 53, '#1e293b'),
+
+        // === 2. CONTROL SIGNALS MODE, ¬NẠP, ¬XÓA ===
+        // MODE(j3) -> FB_XOR 1A(f23)
+        _w('i', 3, 'i', 23, '#f97316'),
+        // ¬NẠP(j6) -> AND 1A(f13) & FF0.1PRE(f36)
+        _w('h', 6, 'h', 13, '#a855f7'),
+        _w('g', 13, 'g', 36, '#a855f7'),
+        // ¬XÓA(j9) -> AND 1B(f14) & FF0.1CLR(f33)
+        _w('i', 9, 'i', 14, '#ef4444'),
+        _w('h', 14, 'h', 33, '#ef4444'),
+        // CLR123 = AND 1Y(f15) -> FF1.2CLR(e34), FF2.1CLR(f43), FF3.2CLR(e44)
+        _w('g', 15, 'd', 34, '#a855f7'),
+        _w('c', 34, 'c', 44, '#a855f7'),
+        _w('d', 44, 'g', 43, '#a855f7'),
+
+        // === 3. COMMON SYNCHRONOUS CLK ===
+        // FF0.1CLK(f35) -> FF1.2CLK(e36) -> FF2.1CLK(f45) -> FF3.2CLK(e46)
+        _w('h', 35, 'd', 36, '#3b82f6'),
+        _w('c', 36, 'g', 45, '#3b82f6'),
+        _w('h', 45, 'd', 46, '#3b82f6'),
+
+        // === 4. RING / JOHNSON SHIFT CHAIN ===
+        // FB_XOR 1Y(f25) -> FF0.1D(f34)
+        _w('g', 25, 'g', 34, '#eab308'),
+        // Q0(f37) -> FF1.2D(e35)
+        _w('g', 37, 'd', 35, '#22c55e'),
+        // Q1(e38) -> FF2.1D(f44)
+        _w('d', 38, 'g', 44, '#22c55e'),
+        // Q2(f47) -> FF3.2D(e45)
+        _w('g', 47, 'd', 45, '#22c55e'),
+        // Q3(e48) -> FB_XOR 1B(f24)
+        _w('b', 48, 'g', 24, '#eab308'),
+
+        // === 5. Q0..Q3 -> BO 2 LEDs & ENC (74LS86 #2) ===
+        // Q0(f37) -> LED Q0(2b28) & ENC 1A(2f16)
+        _w('h', 37, '2b', 28, '#22c55e'),
+        _w('2d', 28, '2g', 16, '#22c55e'),
+        // Q1(e38) -> LED Q1(2b35) & ENC 2A(2f19)
+        _w('c', 38, '2b', 35, '#22c55e'),
+        _w('2d', 35, '2g', 19, '#22c55e'),
+        // Q2(f47) -> LED Q2(2b42) & ENC 3A(2e21)
+        _w('h', 47, '2b', 42, '#22c55e'),
+        _w('2d', 42, '2d', 21, '#22c55e'),
+        // Q3(e48) -> LED Q3(2b49) & ENC 4A(2e18)
+        _w('c', 48, '2b', 49, '#22c55e'),
+        _w('2d', 49, '2d', 18, '#22c55e'),
+
+        // === 6. KEYS K0..K3 -> ENC 1B..4B ===
+        _w('2i', 3, '2i', 17, '#3b82f6'),  // K0 -> 1B(2f17)
+        _w('2h', 6, '2h', 20, '#3b82f6'),  // K1 -> 2B(2f20)
+        _w('2g', 9, '2c', 20, '#3b82f6'),  // K2 -> 3B(2e20)
+        _w('2g', 12, '2c', 17, '#3b82f6'), // K3 -> 4B(2e17)
+
+        // === 7. ENCODED OUTPUTS Y0..Y3 -> BO 2 YELLOW LEDs ===
+        _w('2g', 18, '2g', 28, '#eab308'), // Y0(2f18) -> 2h28
+        _w('2h', 21, '2i', 35, '#eab308'), // Y1(2f21) -> 2h35
+        _w('2b', 22, '2g', 42, '#eab308'), // Y2(2e22) -> 2h42
+        _w('2b', 19, '2g', 49, '#eab308')  // Y3(2e19) -> 2h49
+      ];
+      return {
+        boardCount: 2,
+        linkBoardRails: true,
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        clockTarget: { row: 'g', col: 35 }, // Common CLK
+        probes: {
+          ch1: { row: 'j', col: 35 },  // CLK
+          ch2: { row: '2a', col: 28 }, // Q0
+          ch3: { row: '2a', col: 35 }, // Q1
+          ch4: { row: '2a', col: 42 }, // Q2
+          ch5: { row: '2a', col: 49 }  // Q3
+        }
+      };
+    }
   }
 };
