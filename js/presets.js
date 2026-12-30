@@ -1358,5 +1358,147 @@ const PRESETS = {
         bottomRailMode: 'digital'
       };
     }
+  },
+
+  // ==================== ĐỀ 02 A: KHỐI TÍNH TOÁN 4-BIT (CỘNG, TRỪ, XOR) ====================
+  de_02_a: {
+    title: 'Đề 02 A: Khối tính toán 4-bit (Cộng, Trừ, XOR)',
+    note: '• Mạch tổ hợp 4-bit (không dùng CLK). Chọn 2 số <b>A3..A0</b> (mặc định <code>0101 = 5</code>) và <b>B3..B0</b> (mặc định <code>0011 = 3</code>).<br>• <b>SEL = 0, SUB = 0</b>: Cộng <code>Y = A + B</code> (<code>C4</code> = cờ nhớ).<br>• <b>SEL = 0, SUB = 1</b>: Trừ bù 2 <code>Y = A − B</code> (<code>C4 = 1</code> khi <code>A ≥ B</code>).<br>• <b>SEL = 1</b>: Phép XOR từng bit <code>Y = A ⊕ B</code> (qua <code>74LS86</code> thứ 2 & <code>74LS157</code>).',
+    build: () => {
+      // ===== BO 1: Inputs A3..A0, B3..B0, SUB, SEL + 2x 74LS86 + 74LS283 =====
+      // A3(a3), A2(a6), A1(a9), A0(a12), SEL(a15)
+      // B3(j3), B2(j6), B1(j9), B0(j12), SUB(j15)
+      // 74LS86 #1 (XOR_SUB) at col 20 (20..26): VCC=e20, GND=f26
+      //   G1: 1A=f20(B0), 1B=f21(SUB) -> 1Y=f22 (B0^SUB)
+      //   G2: 2A=f23(B1), 2B=f24(SUB) -> 2Y=f25 (B1^SUB)
+      //   G3: 3A=e25(B2), 3B=e24(SUB) -> 3Y=e26 (B2^SUB)
+      //   G4: 4A=e22(B3), 4B=e21(SUB) -> 4Y=e23 (B3^SUB)
+      // 74LS283 (ADDER) at col 31 (31..38): VCC=e31, GND=f38
+      //   f: 1=Σ2(31), 2=B2(32), 3=A2(33), 4=Σ1(34), 5=A1(35), 6=B1(36), 7=C0(37), 8=GND(38)
+      //   e: 16=VCC(31), 15=B3(32), 14=A3(33), 13=Σ3(34), 12=A4(35), 11=B4(36), 10=Σ4(37), 9=C4(38)
+      // 74LS86 #2 (XOR_AB) at col 43 (43..49): VCC=e43, GND=f49
+      //   G1: 1A=f43(A0), 1B=f44(B0) -> 1Y=f45 (X0)
+      //   G2: 2A=f46(A1), 2B=f47(B1) -> 2Y=f48 (X1)
+      //   G3: 3A=e48(A2), 3B=e47(B2) -> 3Y=e49 (X2)
+      //   G4: 4A=e45(A3), 4B=e44(B3) -> 4Y=e46 (X3)
+      //
+      // ===== BO 2: 74LS157 (MUX) + Output LEDs C4, Y3, Y2, Y1, Y0 =====
+      // 74LS157 at 2e col 14 (14..21): VCC=2e14, GND=2f21, Ebar=2e15(GND)
+      //   f: 1=S(14), 2=I0a(15)=Σ1, 3=I1a(16)=X0, 4=Za(17)=Y0, 5=I0b(18)=Σ2, 6=I1b(19)=X1, 7=Zb(20)=Y1, 8=GND(21)
+      //   e: 16=VCC(14), 15=Ebar(15), 14=I0c(16)=Σ3, 13=I1c(17)=X2, 12=Zc(18)=Y2, 11=I0d(19)=Σ4, 10=I1d(20)=X3, 9=Zd(21)=Y3
+      const components = [
+        // Bo 1 inputs
+        _c('LOGIC_IN', { row: 'a', col: 3, state: 0, label: 'A3' }),
+        _c('LOGIC_IN', { row: 'a', col: 6, state: 1, label: 'A2' }),
+        _c('LOGIC_IN', { row: 'a', col: 9, state: 0, label: 'A1' }),
+        _c('LOGIC_IN', { row: 'a', col: 12, state: 1, label: 'A0' }),
+        _c('LOGIC_IN', { row: 'a', col: 15, state: 0, label: 'SEL' }),
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 0, label: 'B3' }),
+        _c('LOGIC_IN', { row: 'j', col: 6, state: 0, label: 'B2' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 1, label: 'B1' }),
+        _c('LOGIC_IN', { row: 'j', col: 12, state: 1, label: 'B0' }),
+        _c('LOGIC_IN', { row: 'j', col: 15, state: 0, label: 'SUB' }),
+        // Bo 1 ICs
+        _c('74LS86', { row: 'e', col: 20, label: 'XOR_SUB' }),
+        _c('74LS283', { row: 'e', col: 31, label: 'ADDER' }),
+        _c('74LS86', { row: 'e', col: 43, label: 'XOR_AB' }),
+        // Bo 2 MUX + 5 Output LEDs (C4 + Y3..Y0)
+        _c('74LS157', { row: '2e', col: 14, label: 'MUX' }),
+        _c('RESISTOR', { row: '2c', col: 26, span: 3, resistance: 330 }),
+        _c('LED_RED', { row: '2c', col: 29, label: 'C4' }),
+        _c('RESISTOR', { row: '2c', col: 34, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 37, label: 'Y3' }),
+        _c('RESISTOR', { row: '2c', col: 40, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 43, label: 'Y2' }),
+        _c('RESISTOR', { row: '2c', col: 46, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 49, label: 'Y1' }),
+        _c('RESISTOR', { row: '2c', col: 52, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 55, label: 'Y0' })
+      ];
+      const wires = [
+        // === 1. POWER & GND ===
+        _w('a', 20, 'TP', 20, '#ef4444'), _w('j', 26, 'BN', 26, '#1e293b'),
+        _w('a', 31, 'TP', 31, '#ef4444'), _w('j', 38, 'BN', 38, '#1e293b'),
+        _w('a', 43, 'TP', 43, '#ef4444'), _w('j', 49, 'BN', 49, '#1e293b'),
+        _w('2a', 14, '2TP', 14, '#ef4444'), _w('2j', 21, '2BN', 21, '#1e293b'),
+        _w('2a', 15, '2TN', 15, '#1e293b'), // 74LS157 Ebar = GND (enabled)
+        // LED cathodes -> GND
+        _w('2a', 30, '2TN', 30, '#1e293b'),
+        _w('2a', 38, '2TN', 38, '#1e293b'),
+        _w('2a', 44, '2TN', 44, '#1e293b'),
+        _w('2a', 50, '2TN', 50, '#1e293b'),
+        _w('2a', 56, '2TN', 56, '#1e293b'),
+
+        // === 2. CONTROL SIGNALS SUB & SEL ===
+        // SUB(j15) -> XOR_SUB 1B(f21), 2B(f24), 3B(e24), 4B(e21) & ADDER C0(f37)
+        _w('i', 15, 'i', 21, '#a855f7'),
+        _w('i', 21, 'i', 24, '#a855f7'),
+        _w('h', 21, 'd', 21, '#a855f7'),
+        _w('c', 21, 'c', 24, '#a855f7'),
+        _w('i', 24, 'i', 37, '#a855f7'),
+        // SEL(a15) -> MUX S(2f14)
+        _w('b', 15, '2g', 14, '#f97316'),
+
+        // === 3. INPUTS A3..A0 -> ADDER A4..A1 & XOR_AB ===
+        // A0(a12) -> ADDER A1(f35) & XOR_AB 1A(f43)
+        _w('d', 12, 'g', 35, '#eab308'),
+        _w('h', 35, 'h', 43, '#eab308'),
+        // A1(a9)  -> ADDER A2(f33) & XOR_AB 2A(f46)
+        _w('d', 9, 'g', 33, '#eab308'),
+        _w('h', 33, 'h', 46, '#eab308'),
+        // A2(a6)  -> ADDER A3(e33) & XOR_AB 3A(e48)
+        _w('c', 6, 'c', 33, '#eab308'),
+        _w('c', 33, 'c', 48, '#eab308'),
+        // A3(a3)  -> ADDER A4(e35) & XOR_AB 4A(e45)
+        _w('b', 3, 'b', 35, '#eab308'),
+        _w('b', 35, 'b', 45, '#eab308'),
+
+        // === 4. INPUTS B3..B0 -> XOR_SUB & XOR_AB ===
+        // B0(j12) -> XOR_SUB 1A(f20) & XOR_AB 1B(f44)
+        _w('g', 12, 'g', 20, '#3b82f6'),
+        _w('h', 20, 'h', 44, '#3b82f6'),
+        // B1(j9)  -> XOR_SUB 2A(f23) & XOR_AB 2B(f47)
+        _w('g', 9, 'g', 23, '#3b82f6'),
+        _w('h', 23, 'h', 47, '#3b82f6'),
+        // B2(j6)  -> XOR_SUB 3A(e25) & XOR_AB 3B(e47)
+        _w('g', 6, 'd', 25, '#3b82f6'),
+        _w('d', 25, 'd', 47, '#3b82f6'),
+        // B3(j3)  -> XOR_SUB 4A(e22) & XOR_AB 4B(e44)
+        _w('g', 3, 'd', 22, '#3b82f6'),
+        _w('d', 22, 'd', 44, '#3b82f6'),
+
+        // === 5. XOR_SUB OUTPUTS -> ADDER B1..B4 ===
+        _w('g', 22, 'g', 36, '#3b82f6'), // B0^SUB -> B1(f36)
+        _w('g', 25, 'g', 32, '#3b82f6'), // B1^SUB -> B2(f32)
+        _w('b', 26, 'b', 32, '#3b82f6'), // B2^SUB -> B3(e32)
+        _w('a', 23, 'a', 36, '#3b82f6'), // B3^SUB -> B4(e36)
+
+        // === 6. ADDER SUMS Σ1..Σ4 -> MUX I0a..I0d, AND C4 -> LED C4 ===
+        _w('g', 34, '2g', 15, '#22c55e'), // Σ1(f34) -> I0a(2f15)
+        _w('g', 31, '2g', 18, '#22c55e'), // Σ2(f31) -> I0b(2f18)
+        _w('d', 34, '2d', 16, '#22c55e'), // Σ3(e34) -> I0c(2e16)
+        _w('d', 37, '2d', 19, '#22c55e'), // Σ4(e37) -> I0d(2e19)
+        _w('c', 38, '2b', 26, '#ef4444'), // C4(e38) -> LED C4(2c26)
+
+        // === 7. XOR_AB OUTPUTS X0..X3 -> MUX I1a..I1d ===
+        _w('g', 45, '2g', 16, '#f97316'), // X0(f45) -> I1a(2f16)
+        _w('g', 48, '2g', 19, '#f97316'), // X1(f48) -> I1b(2f19)
+        _w('d', 49, '2d', 17, '#f97316'), // X2(e49) -> I1c(2e17)
+        _w('c', 46, '2d', 20, '#f97316'), // X3(e46) -> I1d(2e20)
+
+        // === 8. MUX OUTPUTS Za..Zd -> LEDs Y0..Y3 ===
+        _w('2g', 17, '2b', 52, '#22c55e'), // Za -> Y0
+        _w('2g', 20, '2b', 46, '#22c55e'), // Zb -> Y1
+        _w('2c', 18, '2b', 40, '#22c55e'), // Zc -> Y2
+        _w('2c', 21, '2b', 34, '#22c55e')  // Zd -> Y3
+      ];
+      return {
+        boardCount: 2,
+        linkBoardRails: true,
+        components,
+        wires,
+        bottomRailMode: 'digital'
+      };
+    }
   }
 };
