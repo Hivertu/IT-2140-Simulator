@@ -1076,5 +1076,287 @@ const PRESETS = {
         }
       };
     }
+  },
+
+  // ==================== ĐỀ 07 A: ĐẾM ĐẾN N=24, XUẤT MÃ NHỊ PHÂN & MÃ GRAY ====================
+  de_07_a: {
+    title: 'Đề 07 A: Đếm đến N=24, xuất Nhị phân & mã Gray',
+    note: '• Đếm không đồng bộ 5-bit (<code>3× 74LS74</code>) từ <b>0 → 24 (11000₂)</b> rồi <b>DỪNG</b> (<code>ĐỦ = Q4·Q3</code> sáng đỏ, chặn xung CLK qua <code>74LS04 + 74LS08</code>).<br>• Hàng trên Bo 2: 5 LED xanh <b>Q4 Q3 Q2 Q1 Q0</b> (Mã nhị phân, MSB→LSB).<br>• Hàng dưới Bo 2: 4 LED vàng <b>G3 G2 G1 G0</b> (Mã Gray qua <code>74LS86</code>; <b>G4 = Q4</b>).<br>• Bấm <b>CHẠY</b> (hoặc <b>⚡ 1 Xung</b>) ở Máy phát xung CLK; đổi <b>¬RST = 0</b> rồi về <b>1</b> để reset về 0. <i>(Đổi N=20: nối chân 2A của AND sang Q2; N=12: nối 2A, 2B sang Q3, Q2.)</i>',
+    build: () => {
+      // ===== BO 1: Control + 5-bit Ripple Counter + LED ĐỦ =====
+      // ¬RST at j3 (default 1)
+      // 74LS08 (AND) at col 6 (6..12): VCC=e6, GND=f12
+      //   G1: 1A=f6(CLK), 1B=f7(¬ĐỦ) -> 1Y=f8(CLK_EN)
+      //   G2: 2A=f9(Q3),  2B=f10(Q4) -> 2Y=f11(ĐỦ)
+      // 74LS04 (NOT) at col 15 (15..21): VCC=e15, GND=f21
+      //   G1: 1A=f15(ĐỦ) -> 1Y=f16(¬ĐỦ)
+      // 74LS74 #1 (Q0/Q1) at col 24 (24..30): VCC=e24, GND=f30
+      //   Q0: 1CLR=f24, 1D=f25, 1CLK=f26, 1PRE=f27, 1Q=f28, 1Qbar=f29
+      //   Q1: 2CLR=e25, 2D=e26, 2CLK=e27, 2PRE=e28, 2Q=e29, 2Qbar=e30
+      // 74LS74 #2 (Q2/Q3) at col 34 (34..40): VCC=e34, GND=f40
+      //   Q2: 1CLR=f34, 1D=f35, 1CLK=f36, 1PRE=f37, 1Q=f38, 1Qbar=f39
+      //   Q3: 2CLR=e35, 2D=e36, 2CLK=e37, 2PRE=e38, 2Q=e39, 2Qbar=e40
+      // 74LS74 #3 (Q4) at col 44 (44..50): VCC=e44, GND=f50
+      //   Q4: 1CLR=f44, 1D=f45, 1CLK=f46, 1PRE=f47, 1Q=f48, 1Qbar=f49
+      //   Unused FF2: 2CLR=e45, 2PRE=e48 tied to +5V
+      // LED ĐỦ (Red) at c57, R 330Ω at c54..57, cathode a58->TN58
+      //
+      // ===== BO 2: Binary->Gray (74LS86) + Aligned Binary & Gray LEDs =====
+      // 74LS86 (XOR) at 2e col 8 (8..14): VCC=2e8, GND=2f14
+      //   G1: 1A=2f8(Q0),  1B=2f9(Q1)  -> 1Y=2f10(G0)
+      //   G2: 2A=2f11(Q1), 2B=2f12(Q2) -> 2Y=2f13(G1)
+      //   G3: 3A=2e13(Q2), 3B=2e12(Q3) -> 3Y=2e14(G2)
+      //   G4: 4A=2e10(Q3), 4B=2e9(Q4)  -> 4Y=2e11(G3)
+      // Top row (2c):    Q4(24), Q3(31), Q2(38), Q1(45), Q0(52) [Green LEDs]
+      // Bottom row (2h):         G3(31), G2(38), G1(45), G0(52) [Yellow LEDs]
+      const components = [
+        // Bo 1
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 1, label: '¬RST' }),
+        _c('74LS08', { row: 'e', col: 6, label: 'AND' }),
+        _c('74LS04', { row: 'e', col: 15, label: 'NOT' }),
+        _c('74LS74', { row: 'e', col: 24, label: 'FF0/1' }),
+        _c('74LS74', { row: 'e', col: 34, label: 'FF2/3' }),
+        _c('74LS74', { row: 'e', col: 44, label: 'FF4' }),
+        _c('RESISTOR', { row: 'c', col: 54, span: 3, resistance: 330 }),
+        _c('LED_RED', { row: 'c', col: 57, label: 'ĐỦ' }),
+        // Bo 2: 74LS86 + 5 Binary LEDs (Q4..Q0) + 4 Gray LEDs (G3..G0)
+        _c('74LS86', { row: '2e', col: 8, label: 'GRAY' }),
+        // Binary row Q4..Q0 (MSB left -> LSB right)
+        _c('RESISTOR', { row: '2c', col: 21, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 24, label: 'Q4' }),
+        _c('RESISTOR', { row: '2c', col: 28, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 31, label: 'Q3' }),
+        _c('RESISTOR', { row: '2c', col: 35, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 38, label: 'Q2' }),
+        _c('RESISTOR', { row: '2c', col: 42, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 45, label: 'Q1' }),
+        _c('RESISTOR', { row: '2c', col: 49, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 52, label: 'Q0' }),
+        // Gray row G3..G0 aligned under Q3..Q0 (G4 = Q4)
+        _c('RESISTOR', { row: '2h', col: 28, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 31, label: 'G3' }),
+        _c('RESISTOR', { row: '2h', col: 35, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 38, label: 'G2' }),
+        _c('RESISTOR', { row: '2h', col: 42, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 45, label: 'G1' }),
+        _c('RESISTOR', { row: '2h', col: 49, span: 3, resistance: 330 }),
+        _c('LED_YELLOW', { row: '2h', col: 52, label: 'G0' })
+      ];
+      const wires = [
+        // === 1. POWER & GND ===
+        _w('a', 6, 'TP', 6, '#ef4444'),   _w('j', 12, 'BN', 12, '#1e293b'),
+        _w('a', 15, 'TP', 15, '#ef4444'), _w('j', 21, 'BN', 21, '#1e293b'),
+        _w('a', 24, 'TP', 24, '#ef4444'), _w('j', 30, 'BN', 30, '#1e293b'),
+        _w('a', 34, 'TP', 34, '#ef4444'), _w('j', 40, 'BN', 40, '#1e293b'),
+        _w('a', 44, 'TP', 44, '#ef4444'), _w('j', 50, 'BN', 50, '#1e293b'),
+        _w('2a', 8, '2TP', 8, '#ef4444'), _w('2j', 14, '2BN', 14, '#1e293b'),
+
+        // Tie all PREbar of 74LS74 (and unused FF2 CLRbar e45) to +5V
+        _w('j', 27, 'BP', 27, '#ef4444'), _w('a', 28, 'TP', 28, '#ef4444'),
+        _w('j', 37, 'BP', 37, '#ef4444'), _w('a', 38, 'TP', 38, '#ef4444'),
+        _w('j', 47, 'BP', 47, '#ef4444'), _w('a', 48, 'TP', 48, '#ef4444'),
+        _w('a', 45, 'TP', 45, '#ef4444'),
+
+        // LED cathodes -> GND
+        _w('a', 58, 'TN', 58, '#1e293b'), // LED ĐỦ
+        _w('2a', 25, '2TN', 25, '#1e293b'), _w('2a', 32, '2TN', 32, '#1e293b'),
+        _w('2a', 39, '2TN', 39, '#1e293b'), _w('2a', 46, '2TN', 46, '#1e293b'),
+        _w('2a', 53, '2TN', 53, '#1e293b'),
+        _w('2j', 32, '2BN', 32, '#1e293b'), _w('2j', 39, '2BN', 39, '#1e293b'),
+        _w('2j', 46, '2BN', 46, '#1e293b'), _w('2j', 53, '2BN', 53, '#1e293b'),
+
+        // === 2. COMMON ¬RST -> ALL 5 ACTIVE FLIP-FLOP CLRbar ===
+        _w('i', 3, 'i', 24, '#a855f7'),   // Q0.1CLR(f24)
+        _w('g', 24, 'd', 25, '#a855f7'),  // Q1.2CLR(e25)
+        _w('i', 24, 'i', 34, '#a855f7'),  // Q2.1CLR(f34)
+        _w('g', 34, 'd', 35, '#a855f7'),  // Q3.2CLR(e35)
+        _w('i', 34, 'i', 44, '#a855f7'),  // Q4.1CLR(f44)
+
+        // === 3. 5-BIT RIPPLE COUNTER (D_i = Qbar_i, Qbar_i -> CLK_{i+1}) ===
+        // Toggle feedbacks D = Qbar
+        _w('g', 29, 'g', 25, '#eab308'), // Q0: Qbar(f29) -> D(f25)
+        _w('c', 30, 'c', 26, '#eab308'), // Q1: Qbar(e30) -> D(e26)
+        _w('g', 39, 'g', 35, '#eab308'), // Q2: Qbar(f39) -> D(f35)
+        _w('c', 40, 'c', 36, '#eab308'), // Q3: Qbar(e40) -> D(e36)
+        _w('g', 49, 'g', 45, '#eab308'), // Q4: Qbar(f49) -> D(f45)
+
+        // Ripple clock chain
+        _w('g', 8, 'g', 26, '#3b82f6'),  // CLK_EN(f8) -> Q0.1CLK(f26)
+        _w('h', 29, 'd', 27, '#3b82f6'), // Q0bar(f29) -> Q1.2CLK(e27)
+        _w('d', 30, 'g', 36, '#3b82f6'), // Q1bar(e30) -> Q2.1CLK(f36)
+        _w('h', 39, 'd', 37, '#3b82f6'), // Q2bar(f39) -> Q3.2CLK(e37)
+        _w('d', 40, 'g', 46, '#3b82f6'), // Q3bar(e40) -> Q4.1CLK(f46)
+
+        // === 4. STOP AT N=24 (ĐỦ = Q4·Q3, ¬ĐỦ -> AND1.1B) ===
+        _w('c', 39, 'g', 9, '#ef4444'),   // Q3(e39) -> AND2.2A(f9)
+        _w('h', 48, 'h', 10, '#ef4444'),  // Q4(f48) -> AND2.2B(f10)
+        _w('g', 11, 'g', 15, '#ef4444'),  // ĐỦ(f11) -> NOT1.1A(f15)
+        _w('h', 11, 'd', 54, '#ef4444'),  // ĐỦ(f11) -> LED ĐỦ(c54)
+        _w('g', 16, 'g', 7, '#f97316'),   // ¬ĐỦ(f16) -> AND1.1B(f7)
+
+        // === 5. BINARY OUTPUTS Q0..Q4 -> BO 2 LEDs & 74LS86 ===
+        // Q0(f28) -> LED Q0(2b49) & XOR1.1A(2f8)
+        _w('g', 28, '2b', 49, '#22c55e'),
+        _w('2d', 49, '2g', 8, '#22c55e'),
+        // Q1(e29) -> LED Q1(2b42) & XOR1.1B(2f9) & XOR2.2A(2f11)
+        _w('d', 29, '2b', 42, '#22c55e'),
+        _w('2d', 42, '2g', 9, '#22c55e'),
+        _w('2h', 9, '2h', 11, '#22c55e'),
+        // Q2(f38) -> LED Q2(2b35) & XOR2.2B(2f12) & XOR3.3A(2e13)
+        _w('g', 38, '2b', 35, '#22c55e'),
+        _w('2d', 35, '2g', 12, '#22c55e'),
+        _w('2h', 12, '2d', 13, '#22c55e'),
+        // Q3(e39) -> LED Q3(2b28) & XOR3.3B(2e12) & XOR4.4A(2e10)
+        _w('d', 39, '2b', 28, '#22c55e'),
+        _w('2d', 28, '2d', 12, '#22c55e'),
+        _w('2c', 12, '2c', 10, '#22c55e'),
+        // Q4(f48) -> LED Q4(2b21) & XOR4.4B(2e9)
+        _w('g', 48, '2b', 21, '#22c55e'),
+        _w('2d', 21, '2d', 9, '#22c55e'),
+
+        // === 6. GRAY OUTPUTS G0..G3 (74LS86) -> BO 2 YELLOW LEDs ===
+        _w('2g', 10, '2g', 49, '#eab308'), // G0(2f10) -> LED G0(2h49)
+        _w('2i', 13, '2i', 42, '#eab308'), // G1(2f13) -> LED G1(2h42)
+        _w('2c', 14, '2g', 35, '#eab308'), // G2(2e14) -> LED G2(2h35)
+        _w('2b', 11, '2g', 28, '#eab308')  // G3(2e11) -> LED G3(2h28)
+      ];
+      return {
+        boardCount: 2,
+        linkBoardRails: true,
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        clockTarget: { row: 'g', col: 6 }, // CLK -> AND1.1A
+        probes: {
+          ch1: { row: 'j', col: 6 },   // CLK
+          ch2: { row: '2a', col: 49 }, // Q0
+          ch3: { row: '2a', col: 42 }, // Q1
+          ch4: { row: '2a', col: 35 }, // Q2
+          ch5: { row: '2a', col: 21 }  // Q4
+        }
+      };
+    }
+  },
+
+  // ==================== ĐỀ 03 A: ĐỔI NHỊ PHÂN 4-BIT SANG THẬP PHÂN 2 CHỮ SỐ ====================
+  de_03_a: {
+    title: 'Đề 03 A: Đổi nhị phân 4-bit sang thập phân 2 chữ số (0–15)',
+    note: '• Mạch tổ hợp (không dùng CLK). Chọn 4 bit nhị phân <b>V3 V2 V1 V0</b> (V3 là MSB; mặc định <code>1100 = 12</code>).<br>• Khi <b>V ≥ 10</b>: <code>GE10 = V3·(V2 + V1) = 1</code> → cộng thêm <b>+6</b> qua <code>74LS283</code> để ra hàng đơn vị (0–5), đồng thời bật chữ số <b>1</b> ở LED 7-thanh hàng chục (qua 2 cổng NOT <code>74LS04</code> vào thanh <code>b, c</code>) và sáng <b>LED ≥10</b>.<br>• <b>LED CHẴN</b> sáng khi <code>V0 = 0</code> (số chẵn).',
+    build: () => {
+      // ===== BO 1: Inputs V3..V0 + GE10 logic + 74LS283 (+6) =====
+      // V3(j3), V2(j6), V1(j9), V0(j12)
+      // 74LS32 (OR) at col 16 (16..22): VCC=e16, GND=f22
+      //   G1: 1A=f16(V1), 1B=f17(V2) -> 1Y=f18 (V1+V2)
+      // 74LS08 (AND) at col 26 (26..32): VCC=e26, GND=f32
+      //   G1: 1A=f26(V3), 1B=f27(V1+V2) -> 1Y=f28 (GE10)
+      // 74LS04 (NOT) at col 36 (36..42): VCC=e36, GND=f42
+      //   G1: 1A=f36(V0)   -> 1Y=f37 (CHẴN)
+      //   G2: 2A=f38(GE10) -> 2Y=f39 (¬GE10 -> thanh b chục)
+      //   G3: 3A=f40(GE10) -> 3Y=f41 (¬GE10 -> thanh c chục)
+      // 74LS283 (+6) at col 46 (46..53): VCC=e46, GND=f53
+      //   f: 1=Σ2(46), 2=B2(47), 3=A2(48), 4=Σ1(49), 5=A1(50), 6=B1(51), 7=C0(52), 8=GND(53)
+      //   e: 16=VCC(46), 15=B3(47), 14=A3(48), 13=Σ3(49), 12=A4(50), 11=B4(51), 10=Σ4(52), 9=C4(53)
+      //
+      // ===== BO 2: 74LS247 + 2x SEG7_CA (Chục & Đơn vị) + LED CHẴN & ≥10 =====
+      // 74LS247 at 2e col 14 (14..21): VCC=2e14, GND=2f21
+      //   f: 1=B(14), 2=C(15), 3=LT(16), 4=BI(17), 5=RBI(18), 6=D(19), 7=A(20), 8=GND(21)
+      //   e: 16=VCC(14), 15=f(15), 14=g(16), 13=a(17), 12=b(18), 11=c(19), 10=d(20), 9=e(21)
+      // SEG7_CA Chục at 2e col 28 (28..32): f28=e, f29=d, f30=COM, f31=c, f32=dp | e28=g, e29=f, e30=COM, e31=a, e32=b
+      // SEG7_CA Đơn vị at 2e col 36 (36..40): f36=e, f37=d, f38=COM, f39=c, f40=dp | e36=g, e37=f, e38=COM, e39=a, e40=b
+      const components = [
+        // Bo 1
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 1, label: 'V3' }),
+        _c('LOGIC_IN', { row: 'j', col: 6, state: 1, label: 'V2' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 0, label: 'V1' }),
+        _c('LOGIC_IN', { row: 'j', col: 12, state: 0, label: 'V0' }),
+        _c('74LS32', { row: 'e', col: 16, label: 'OR' }),
+        _c('74LS08', { row: 'e', col: 26, label: 'AND' }),
+        _c('74LS04', { row: 'e', col: 36, label: 'NOT' }),
+        _c('74LS283', { row: 'e', col: 46, label: '+6' }),
+        // Bo 2
+        _c('74LS247', { row: '2e', col: 14 }),
+        _c('SEG7_CA', { row: '2e', col: 28, label: 'Chục' }),
+        _c('RESISTOR', { row: '2b', col: 30, span: 3, resistance: 330 }),
+        _c('SEG7_CA', { row: '2e', col: 36, label: 'Đơn vị' }),
+        _c('RESISTOR', { row: '2b', col: 38, span: 3, resistance: 330 }),
+        // 2 Status LEDs
+        _c('RESISTOR', { row: '2c', col: 46, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 49, label: 'CHẴN' }),
+        _c('RESISTOR', { row: '2h', col: 46, span: 3, resistance: 330 }),
+        _c('LED_RED', { row: '2h', col: 49, label: '≥10' })
+      ];
+      const wires = [
+        // === 1. POWER & GND ===
+        _w('a', 16, 'TP', 16, '#ef4444'), _w('j', 22, 'BN', 22, '#1e293b'),
+        _w('a', 26, 'TP', 26, '#ef4444'), _w('j', 32, 'BN', 32, '#1e293b'),
+        _w('a', 36, 'TP', 36, '#ef4444'), _w('j', 42, 'BN', 42, '#1e293b'),
+        _w('a', 46, 'TP', 46, '#ef4444'), _w('j', 53, 'BN', 53, '#1e293b'),
+        _w('2a', 14, '2TP', 14, '#ef4444'), _w('2j', 21, '2BN', 21, '#1e293b'),
+        // 74LS247 LT/BI/RBI -> +5V
+        _w('2j', 16, '2BP', 16, '#ef4444'), _w('2j', 17, '2BP', 17, '#ef4444'), _w('2j', 18, '2BP', 18, '#ef4444'),
+        // 74LS283 B1(f51), B4(e51), C0(f52) -> GND (0V)
+        _w('j', 51, 'BN', 51, '#1e293b'), _w('a', 51, 'TN', 51, '#1e293b'), _w('j', 52, 'BN', 52, '#1e293b'),
+        // SEG7 COM+ resistors -> +5V (Chục at col 33, Đơn vị at col 41)
+        _w('2a', 33, '2TP', 33, '#ef4444'),
+        _w('2a', 41, '2TP', 41, '#ef4444'),
+        // Status LED cathodes -> GND
+        _w('2a', 50, '2TN', 50, '#1e293b'),
+        _w('2j', 50, '2BN', 50, '#1e293b'),
+
+        // === 2. INPUTS V3..V0 -> LOGIC & 74LS283 A4..A1 ===
+        // V3(j3) -> AND.1A(f26) & ADDER A4(e50)
+        _w('i', 3, 'i', 26, '#eab308'),
+        _w('g', 3, 'b', 50, '#eab308'),
+        // V2(j6) -> OR.1B(f17) & ADDER A3(e48)
+        _w('i', 6, 'i', 17, '#eab308'),
+        _w('g', 6, 'c', 48, '#eab308'),
+        // V1(j9) -> OR.1A(f16) & ADDER A2(f48)
+        _w('h', 9, 'h', 16, '#eab308'),
+        _w('g', 9, 'g', 48, '#eab308'),
+        // V0(j12) -> NOT1.1A(f36) & ADDER A1(f50)
+        _w('h', 12, 'h', 36, '#3b82f6'),
+        _w('g', 12, 'g', 50, '#3b82f6'),
+
+        // === 3. GE10 = V3·(V1+V2) ===
+        // OR1.1Y(f18) -> AND1.1B(f27)
+        _w('g', 18, 'g', 27, '#f97316'),
+        // GE10 = AND1.1Y(f28) -> NOT2(f38), NOT3(f40), ADDER B2(f47) & B3(e47), LED ≥10(2g46)
+        _w('g', 28, 'g', 38, '#ef4444'),
+        _w('h', 38, 'h', 40, '#ef4444'),
+        _w('i', 40, 'i', 47, '#ef4444'), // B2 = f47
+        _w('g', 47, 'd', 47, '#ef4444'), // B3 = e47
+        _w('h', 28, '2g', 46, '#ef4444'), // LED ≥10
+
+        // === 4. CHẴN & LED 7-THANH CHỤC (b, c) ===
+        // NOT1.1Y(f37) -> LED CHẴN(2b46)
+        _w('g', 37, '2b', 46, '#22c55e'),
+        // NOT2.2Y(f39) -> SEG7 Chục b(2e32)
+        _w('g', 39, '2c', 32, '#f97316'),
+        // NOT3.3Y(f41) -> SEG7 Chục c(2f31)
+        _w('g', 41, '2g', 31, '#f97316'),
+
+        // === 5. ADDER SUMS Σ1..Σ4 -> 74LS247 A, B, C, D ===
+        _w('g', 49, '2g', 20, '#22c55e'), // Σ1(f49) -> A(2f20)
+        _w('g', 46, '2g', 14, '#22c55e'), // Σ2(f46) -> B(2f14)
+        _w('d', 49, '2g', 15, '#22c55e'), // Σ3(e49) -> C(2f15)
+        _w('d', 52, '2g', 19, '#22c55e'), // Σ4(e52) -> D(2f19)
+
+        // === 6. 74LS247 -> SEG7 Đơn vị (col 36) ===
+        _w('2b', 17, '2b', 39, '#f97316'), // a
+        _w('2c', 18, '2c', 40, '#f97316'), // b
+        _w('2d', 19, '2g', 39, '#f97316'), // c
+        _w('2d', 20, '2g', 37, '#f97316'), // d
+        _w('2c', 21, '2g', 36, '#f97316'), // e
+        _w('2a', 15, '2a', 37, '#f97316'), // f
+        _w('2b', 16, '2b', 36, '#f97316')  // g
+      ];
+      return {
+        boardCount: 2,
+        linkBoardRails: true,
+        components,
+        wires,
+        bottomRailMode: 'digital'
+      };
+    }
   }
 };
