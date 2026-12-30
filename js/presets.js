@@ -1650,5 +1650,144 @@ const PRESETS = {
         }
       };
     }
+  },
+
+  // ==================== ĐỀ 12 A: BỘ HẸN GIỜ ĐẾM LÙI CÓ NẠP GIÁ TRỊ ====================
+  de_12_a: {
+    title: 'Đề 12 A: Bộ hẹn giờ đếm lùi có nạp giá trị',
+    note: '• Chọn giá trị nạp <b>S2 S1 S0</b> (mặc định <code>101 = 5</code>), click <b>NẠP = 1</b> rồi về <b>0</b> để nạp bất đồng bộ vào <b>Q2 Q1 Q0</b> (qua 6 cổng NAND <code>74LS00</code>).<br>• Bấm <b>CHẠY</b> hoặc <b>⚡ 1 Xung</b> ở Máy phát xung <b>CLK</b> (sườn dương): đếm lùi <code>101 → 100 → 011 → 010 → 001 → 000</code>.<br>• Khi về <b>000</b>: <b>LED HẾT GIỜ</b> (đỏ) sáng và khóa xung CLK qua <code>74LS32 + 74LS08</code> nên mọi xung sau đó đều giữ nguyên <code>000</code>.',
+    build: () => {
+      // ===== BO 1: S2..S0, NẠP + 2x 74LS00 + 74LS32 + 74LS08 =====
+      // S2(j3), S1(j6), S0(j9), NẠP(j12)
+      // 74LS00 #1 (NAND1) at col 16 (16..22): VCC=e16, GND=f22
+      //   G1: 1A=f16(S0),    1B=f17(NẠP) -> 1Y=f18 (¬PRE0)
+      //   G2: 2A=f19(¬PRE0), 2B=f20(NẠP) -> 2Y=f21 (¬CLR0)
+      //   G3: 3A=e21(S1),    3B=e20(NẠP) -> 3Y=e22 (¬PRE1)
+      //   G4: 4A=e18(¬PRE1), 4B=e17(NẠP) -> 4Y=e19 (¬CLR1)
+      // 74LS00 #2 (NAND2) at col 26 (26..32): VCC=e26, GND=f32
+      //   G1: 1A=f26(S2),    1B=f27(NẠP) -> 1Y=f28 (¬PRE2)
+      //   G2: 2A=f29(¬PRE2), 2B=f30(NẠP) -> 2Y=f31 (¬CLR2)
+      //   G3: 3A=e31(NZ),    3B=e30(NZ)  -> 3Y=e32 (HẾT_GIỜ)
+      // 74LS32 (OR) at col 36 (36..42): VCC=e36, GND=f42
+      //   G1: 1A=f36(Q0),    1B=f37(Q1)  -> 1Y=f38 (Q0+Q1)
+      //   G2: 2A=f39(Q0+Q1), 2B=f40(Q2)  -> 2Y=f41 (NZ = Q0+Q1+Q2)
+      // 74LS08 (AND) at col 46 (46..52): VCC=e46, GND=f52
+      //   G1: 1A=f46(CLK),   1B=f47(NZ)  -> 1Y=f48 (CLK_EN)
+      //
+      // ===== BO 2: 2x 74LS74 (Down Counter) + LEDs Q2, Q1, Q0, HẾT GIỜ =====
+      // 74LS74 #1 (FF0/1) at 2e col 12 (12..18): VCC=2e12, GND=2f18
+      //   Q0: 1CLR=2f12(¬CLR0), 1D=2f13(Q0bar), 1CLK=2f14(CLK_EN), 1PRE=2f15(¬PRE0), 1Q=2f16(Q0), 1Qbar=2f17
+      //   Q1: 2CLR=2e13(¬CLR1), 2D=2e14(Q1bar), 2CLK=2e15(Q0),     2PRE=2e16(¬PRE1), 2Q=2e17(Q1), 2Qbar=2e18
+      // 74LS74 #2 (FF2) at 2e col 22 (22..28): VCC=2e22, GND=2f28
+      //   Q2: 1CLR=2f22(¬CLR2), 1D=2f23(Q2bar), 1CLK=2f24(Q1),     1PRE=2f25(¬PRE2), 1Q=2f26(Q2), 1Qbar=2f27
+      //   Unused FF2: 2CLR=2e23, 2PRE=2e26 -> +5V
+      const components = [
+        // Bo 1
+        _c('LOGIC_IN', { row: 'j', col: 3, state: 1, label: 'S2' }),
+        _c('LOGIC_IN', { row: 'j', col: 6, state: 0, label: 'S1' }),
+        _c('LOGIC_IN', { row: 'j', col: 9, state: 1, label: 'S0' }),
+        _c('LOGIC_IN', { row: 'j', col: 12, state: 0, label: 'NẠP' }),
+        _c('74LS00', { row: 'e', col: 16, label: 'NAND1' }),
+        _c('74LS00', { row: 'e', col: 26, label: 'NAND2' }),
+        _c('74LS32', { row: 'e', col: 36, label: 'OR' }),
+        _c('74LS08', { row: 'e', col: 46, label: 'AND' }),
+        // Bo 2
+        _c('74LS74', { row: '2e', col: 12, label: 'FF0/1' }),
+        _c('74LS74', { row: '2e', col: 22, label: 'FF2' }),
+        // 3 Binary remaining LEDs Q2..Q0 (Green) + HẾT GIỜ (Red)
+        _c('RESISTOR', { row: '2c', col: 34, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 37, label: 'Q2' }),
+        _c('RESISTOR', { row: '2c', col: 40, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 43, label: 'Q1' }),
+        _c('RESISTOR', { row: '2c', col: 46, span: 3, resistance: 330 }),
+        _c('LED_GREEN', { row: '2c', col: 49, label: 'Q0' }),
+        _c('RESISTOR', { row: '2c', col: 53, span: 3, resistance: 330 }),
+        _c('LED_RED', { row: '2c', col: 56, label: 'HẾT GIỜ' })
+      ];
+      const wires = [
+        // === 1. POWER & GND ===
+        _w('a', 16, 'TP', 16, '#ef4444'), _w('j', 22, 'BN', 22, '#1e293b'),
+        _w('a', 26, 'TP', 26, '#ef4444'), _w('j', 32, 'BN', 32, '#1e293b'),
+        _w('a', 36, 'TP', 36, '#ef4444'), _w('j', 42, 'BN', 42, '#1e293b'),
+        _w('a', 46, 'TP', 46, '#ef4444'), _w('j', 52, 'BN', 52, '#1e293b'),
+        _w('2a', 12, '2TP', 12, '#ef4444'), _w('2j', 18, '2BN', 18, '#1e293b'),
+        _w('2a', 22, '2TP', 22, '#ef4444'), _w('2j', 28, '2BN', 28, '#1e293b'),
+        // Unused FF2 PRE/CLR -> +5V
+        _w('2a', 23, '2TP', 23, '#ef4444'),
+        _w('2a', 26, '2TP', 26, '#ef4444'),
+        // LED cathodes -> GND
+        _w('2a', 38, '2TN', 38, '#1e293b'),
+        _w('2a', 44, '2TN', 44, '#1e293b'),
+        _w('2a', 50, '2TN', 50, '#1e293b'),
+        _w('2a', 57, '2TN', 57, '#1e293b'),
+
+        // === 2. ASYNC LOAD NETWORK (6 NAND GATES) ===
+        // NẠP(j12) -> NAND1 1B(f17), 2B(f20), 3B(e20), 4B(e17) & NAND2 1B(f27), 2B(f30)
+        _w('i', 12, 'i', 17, '#a855f7'),
+        _w('i', 17, 'i', 20, '#a855f7'),
+        _w('h', 17, 'd', 17, '#a855f7'),
+        _w('c', 17, 'c', 20, '#a855f7'),
+        _w('i', 20, 'i', 27, '#a855f7'),
+        _w('i', 27, 'i', 30, '#a855f7'),
+        // S0(j9) -> NAND1 1A(f16), S1(j6) -> NAND1 3A(e21), S2(j3) -> NAND2 1A(f26)
+        _w('h', 9, 'h', 16, '#eab308'),
+        _w('g', 6, 'd', 21, '#eab308'),
+        _w('h', 3, 'h', 26, '#eab308'),
+        // Internal ¬PRE_i -> second NAND input for ¬CLR_i
+        _w('g', 18, 'g', 19, '#f97316'), // ¬PRE0(f18) -> 2A(f19)
+        _w('b', 22, 'b', 18, '#f97316'), // ¬PRE1(e22) -> 4A(e18)
+        _w('g', 28, 'g', 29, '#f97316'), // ¬PRE2(f28) -> 2A(f29)
+        // ¬PRE / ¬CLR -> FF0, FF1, FF2
+        _w('h', 18, '2g', 15, '#f97316'), // ¬PRE0 -> FF0.1PRE(2f15)
+        _w('g', 21, '2g', 12, '#a855f7'), // ¬CLR0 -> FF0.1CLR(2f12)
+        _w('c', 22, '2b', 16, '#f97316'), // ¬PRE1 -> FF1.2PRE(2e16)
+        _w('d', 19, '2b', 13, '#a855f7'), // ¬CLR1 -> FF1.2CLR(2e13)
+        _w('h', 28, '2g', 25, '#f97316'), // ¬PRE2 -> FF2.1PRE(2f25)
+        _w('g', 31, '2g', 22, '#a855f7'), // ¬CLR2 -> FF2.1CLR(2f22)
+
+        // === 3. 3-BIT ASYNC DOWN COUNTER (D_i = Qbar_i, Q_i -> CLK_{i+1}) ===
+        _w('2g', 17, '2g', 13, '#eab308'), // Q0: Qbar(2f17) -> D(2f13)
+        _w('2c', 18, '2c', 14, '#eab308'), // Q1: Qbar(2e18) -> D(2e14)
+        _w('2g', 27, '2g', 23, '#eab308'), // Q2: Qbar(2f27) -> D(2f23)
+        // Clocks: CLK_EN(f48) -> Q0.1CLK(2f14); Q0(2f16) -> Q1.2CLK(2e15); Q1(2e17) -> Q2.1CLK(2f24)
+        _w('g', 48, '2g', 14, '#3b82f6'),
+        _w('2h', 16, '2d', 15, '#3b82f6'),
+        _w('2d', 17, '2g', 24, '#3b82f6'),
+
+        // === 4. ZERO DETECTION (NZ = Q0+Q1+Q2), STOP CLK & LED HẾT GIỜ ===
+        // Q0(2f16) -> LED Q0(2b46) & OR1.1A(f36)
+        _w('2g', 16, '2b', 46, '#22c55e'),
+        _w('2i', 16, 'g', 36, '#22c55e'),
+        // Q1(2e17) -> LED Q1(2b40) & OR1.1B(f37)
+        _w('2c', 17, '2b', 40, '#22c55e'),
+        _w('2b', 17, 'g', 37, '#22c55e'),
+        // Q2(2f26) -> LED Q2(2b34) & OR2.2B(f40)
+        _w('2g', 26, '2b', 34, '#22c55e'),
+        _w('2h', 26, 'g', 40, '#22c55e'),
+        // OR1.1Y(f38) -> OR2.2A(f39)
+        _w('g', 38, 'g', 39, '#22c55e'),
+        // NZ = OR2.2Y(f41) -> AND1.1B(f47) & NAND2 G3 (e31, e30)
+        _w('g', 41, 'g', 47, '#3b82f6'),
+        _w('h', 41, 'd', 31, '#ef4444'),
+        _w('c', 31, 'c', 30, '#ef4444'),
+        // HẾT GIỜ = NAND2 3Y(e32) -> LED HẾT GIỜ(2b53)
+        _w('b', 32, '2b', 53, '#ef4444')
+      ];
+      return {
+        boardCount: 2,
+        linkBoardRails: true,
+        components,
+        wires,
+        bottomRailMode: 'digital',
+        clockTarget: { row: 'g', col: 46 }, // CLK -> AND1.1A
+        probes: {
+          ch1: { row: 'j', col: 46 },  // CLK
+          ch2: { row: '2a', col: 46 }, // Q0
+          ch3: { row: '2a', col: 40 }, // Q1
+          ch4: { row: '2a', col: 34 }, // Q2
+          ch5: { row: '2a', col: 53 }  // HẾT GIỜ
+        }
+      };
+    }
   }
 };
